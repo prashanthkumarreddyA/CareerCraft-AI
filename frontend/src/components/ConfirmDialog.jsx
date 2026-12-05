@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useEffect, useId, useRef } from 'react';
+import Button from './Button';
 
 /** Accessible confirmation dialog built on the native <dialog> element. */
 export default function ConfirmDialog({ open, title, message, confirmLabel = 'Confirm', danger = false, busy = false, onConfirm, onCancel }) {
   const ref = useRef(null);
+  const titleId = useId();
+  const messageId = useId();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -18,29 +20,22 @@ export default function ConfirmDialog({ open, title, message, confirmLabel = 'Co
         e.preventDefault();
         if (!busy) onCancel();
       }}
-      className="m-auto w-full max-w-md rounded-xl border border-slate-200 p-0 shadow-xl backdrop:bg-slate-900/40"
-      aria-labelledby="confirm-title"
+      className="workspace-dialog m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto p-0"
+      aria-labelledby={titleId}
+      aria-describedby={messageId}
     >
       <div className="p-6">
-        <h2 id="confirm-title" className="text-lg font-semibold text-slate-900">
+        <h2 id={titleId} className="text-section font-semibold">
           {title}
         </h2>
-        <p className="mt-2 text-sm text-slate-600">{message}</p>
-        <div className="mt-6 flex justify-end gap-3">
-          <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+        <p id={messageId} className="mt-2 text-sm text-secondary">{message}</p>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <Button autoFocus variant="secondary" onClick={onCancel} disabled={busy}>
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={busy}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-60 ${
-              danger ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-800 hover:bg-brand-900'
-            }`}
-          >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          </Button>
+          <Button onClick={onConfirm} pending={busy} variant={danger ? 'destructive' : 'primary'}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </dialog>

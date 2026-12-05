@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { AlertCircle, ArrowRight, Loader2, ScanSearch, Trash2 } from 'lucide-react';
+import { ArrowRight, ScanSearch, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import FormField from '../components/FormField';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import PageHeader from '../components/PageHeader';
+import { ErrorState, LoadingState } from '../components/PageState';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useMasterResume } from '../hooks/useMasterResume';
 import { createJobAnalysis, deleteJobAnalysis, listJobAnalyses } from '../services/jobAnalysis.service';
@@ -66,75 +70,57 @@ function AnalysisForm({ disabled, onCreated }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <Card as="form" onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField id="companyName" label="Company name" value={values.companyName} onChange={set('companyName')} error={errors.companyName} maxLength={LIMITS.companyName} disabled={submitting || disabled} autoComplete="organization" />
         <FormField id="jobTitle" label="Job title" value={values.jobTitle} onChange={set('jobTitle')} error={errors.jobTitle} maxLength={LIMITS.jobTitle} disabled={submitting || disabled} autoComplete="organization-title" />
       </div>
-      <div>
-        <div className="flex items-end justify-between">
-          <label htmlFor="jobDescription" className="block text-sm font-medium text-slate-700">
-            Job description
-          </label>
-          <span className={`text-xs ${jdLength > LIMITS.jdMax ? 'text-red-600' : 'text-slate-500'}`}>
-            {jdLength.toLocaleString()} / {LIMITS.jdMax.toLocaleString()}
-          </span>
-        </div>
-        <textarea
-          id="jobDescription"
-          rows={14}
-          value={values.jobDescription}
-          onChange={set('jobDescription')}
-          disabled={submitting || disabled}
-          placeholder="Paste the complete job description: responsibilities, requirements, nice-to-haves…"
-          aria-invalid={Boolean(errors.jobDescription)}
-          aria-describedby={errors.jobDescription ? 'jobDescription-error' : undefined}
-          className={`mt-1 block w-full resize-y rounded-lg border px-3 py-2 text-sm shadow-sm outline-none focus:ring-2 ${
-            errors.jobDescription ? 'border-red-400 focus:ring-red-200' : 'border-slate-300 focus:border-brand-600 focus:ring-brand-100'
-          }`}
-        />
-        {errors.jobDescription && (
-          <p id="jobDescription-error" className="mt-1 text-xs text-red-600">
-            {errors.jobDescription}
-          </p>
-        )}
-      </div>
+      <FormField
+        as="textarea"
+        id="jobDescription"
+        label="Job description"
+        rows={8}
+        value={values.jobDescription}
+        onChange={set('jobDescription')}
+        disabled={submitting || disabled}
+        placeholder="Paste the role description and its requirements"
+        error={errors.jobDescription}
+        aria-describedby="job-description-count"
+        className="resize-y"
+      />
+      <p id="job-description-count" className="text-right text-xs tabular-nums text-secondary">
+        {jdLength.toLocaleString()} / {LIMITS.jdMax.toLocaleString()} characters
+      </p>
 
       {serverError && serverError.code !== 'VALIDATION_ERROR' && (
-        <div className="flex gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>
-            {serverError.message}
-            {serverError.details?.retryAfterSeconds ? ` Try again in about ${Math.ceil(serverError.details.retryAfterSeconds / 60)} minute(s).` : ''}
-          </p>
-        </div>
+        <ErrorState>
+          {serverError.message}
+          {serverError.details?.retryAfterSeconds ? ` Try again in about ${Math.ceil(serverError.details.retryAfterSeconds / 60)} minute(s).` : ''}
+        </ErrorState>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="submit"
-          disabled={submitting || disabled}
-          className="inline-flex items-center gap-2 rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ScanSearch className="h-4 w-4" aria-hidden="true" />}
+        <Button type="submit" pending={submitting} disabled={disabled}>
+          {!submitting && <ScanSearch className="size-4" aria-hidden="true" />}
           {submitting ? 'Analysing…' : 'Analyse job description'}
-        </button>
+        </Button>
         {submitting && (
-          <p className="text-sm text-slate-600" aria-live="polite">
-            Extracting requirements and comparing them with your resume ({elapsed}s). This usually takes under a minute, but can take up to three when the AI service is busy.
-          </p>
+          <div className="min-w-0 text-sm text-secondary">
+            <p role="status">Comparing requirements with your resume. This can take up to three minutes.</p>
+            <span className="tabular-nums">{elapsed}s elapsed</span>
+          </div>
         )}
       </div>
       <p className="text-xs text-slate-500">
         Only the job description and the professional content of your master resume (skills, role titles, dates, bullet points) are sent to the AI. Your name and contact details, company names and the PDF are not.
       </p>
-    </form>
+    </Card>
   );
 }
 
-function AnalysisHistory({ state, onDelete }) {
-  if (state.status === 'loading') return <p className="text-sm text-slate-500">Loading saved analyses…</p>;
-  if (state.status === 'error') return <p className="text-sm text-red-700">{state.error?.message}</p>;
+function AnalysisHistory({ state, onDelete, onRetry }) {
+  if (state.status === 'loading') return <LoadingState label="Loading saved analyses" />;
+  if (state.status === 'error') return <ErrorState action={<Button variant="secondary" onClick={onRetry}>Retry</Button>}>{state.error?.message}</ErrorState>;
   if (!state.items.length) return <p className="text-sm text-slate-500">No saved analyses yet. Your analyses appear here after you run them.</p>;
   return (
     <ul className="divide-y divide-slate-100">
@@ -144,15 +130,15 @@ function AnalysisHistory({ state, onDelete }) {
           <li key={item.id} className="flex items-center gap-3 py-3">
             <span className={`w-12 shrink-0 text-right text-lg font-semibold ${tone.text}`}>{item.matchPercentage}%</span>
             <Link to={`/job-analysis/${item.id}`} className="min-w-0 flex-1 rounded-md px-1 hover:bg-slate-50">
-              <p className="truncate font-medium text-slate-900">{item.jobTitle}</p>
-              <p className="truncate text-xs text-slate-500">
+              <p className="truncate font-semibold text-ink">{item.jobTitle}</p>
+              <p className="wrap-anywhere text-xs text-secondary">
                 {item.companyName} · {formatDateTime(item.createdAt)} · {item.matchedRequirements}/{item.totalRequirements} matched
                 {item.stale && <span className="ml-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Outdated</span>}
               </p>
             </Link>
-            <button type="button" onClick={() => onDelete(item)} className="rounded-md p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Delete analysis for ${item.jobTitle} at ${item.companyName}`}>
+            <Button variant="ghost" onClick={() => onDelete(item)} className="text-danger" aria-label={`Delete analysis for ${item.jobTitle} at ${item.companyName}`}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-            </button>
+            </Button>
           </li>
         );
       })}
@@ -198,30 +184,29 @@ export default function JobAnalysisPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Job description analysis</h1>
-        <p className="mt-1 text-sm text-slate-600">Paste a job description to see which requirements your master resume already covers. Nothing in your resume is changed.</p>
-      </div>
+      <PageHeader title="Job description analysis" description="Compare a job description with the experience and skills in your master profile." />
 
       {noResume && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <p>Upload your master resume first: the analysis compares the job description against it.</p>
+          <p>Set up your master profile to analyse a job.</p>
           <Link to="/master-resume" className="inline-flex items-center gap-1.5 rounded-lg bg-brand-800 px-3 py-1.5 font-medium text-white hover:bg-brand-900">
-            Upload resume <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            Set up profile <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      {master.status === 'error' && <ErrorState action={<Button variant="secondary" onClick={master.reload}>Retry</Button>}>{master.error?.message}</ErrorState>}
+
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)]">
         <AnalysisForm disabled={noResume || master.status !== 'ready'} onCreated={(a) => navigate(`/job-analysis/${a.id}`)} />
-        <section className="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="history-heading">
+        <Card as="section" aria-labelledby="history-heading">
           <h2 id="history-heading" className="font-semibold text-slate-900">
             Saved analyses {history.total > 0 && <span className="font-normal text-slate-500">({history.total})</span>}
           </h2>
           <div className="mt-2">
-            <AnalysisHistory state={history} onDelete={setPendingDelete} />
+            <AnalysisHistory state={history} onDelete={setPendingDelete} onRetry={loadHistory} />
           </div>
-        </section>
+        </Card>
       </div>
 
       <ConfirmDialog

@@ -8,7 +8,7 @@ React 19 SPA built with Vite 8 and Tailwind CSS 4, deployed to Netlify. Source: 
 src/
 ├── main.jsx                 providers: BackendStatusProvider → AuthProvider → App + Toaster
 ├── App.jsx                  route table (createBrowserRouter)
-├── layouts/AppLayout.jsx    header, navigation, API status badge, sign-out, <Outlet/>
+├── layouts/AppLayout.jsx    desktop sidebar, mobile drawer, header, sign-out, <Outlet/>
 ├── context/                 AuthContext (session), BackendStatusContext (health polling)
 ├── hooks/                   useBackendHealth, useMasterResume
 ├── services/                api.js (axios) + one file per backend area
@@ -55,7 +55,7 @@ flowchart LR
     AD --> JAD
 ```
 
-`RouteGuards.jsx`: `RequireAuth` shows a spinner while a stored session is verified and redirects
+`RouteGuards.jsx`: `RequireAuth` shows a loading state while a stored session is verified and redirects
 signed-out users to `/login` (remembering the original path); `GuestOnly` sends signed-in users to `/`.
 `RouteErrorBoundary` renders route errors. Netlify's `/* → /index.html 200` rule makes deep links work.
 
@@ -92,6 +92,18 @@ signed-out users to `/login` (remembering the original path); `GuestOnly` sends 
   409 `REVISION_CONFLICT` they reload. `ApplicationDetailPage` queues actions so quick successive
   clicks each use the revision returned by the previous one.
 - **URL state**: application list filters live in the query string (`useSearchParams`).
+
+## Workspace layout and UI primitives
+
+The signed-in layout uses a 224 px sidebar from 1024 px and a labeled native navigation dialog at
+smaller widths. The skip link targets the main content, navigation links expose their active state,
+and the application board owns its horizontal scrolling region.
+
+Tailwind theme tokens in `index.css` define colors, typography, radii and focus style. `Button`,
+`FormField`, `Card`, `PageHeader` and `PageState` provide common control and feedback patterns.
+`ConfirmDialog` uses native dialog focus behavior. `PdfPreview` displays authenticated PDF bytes in
+the browser viewer and provides a retry when loading fails. The tailoring export retains its separate
+signed download action. See the [design system](ui/design-system.md) and [Phase F report](ui/phase-f-final-qa-report.md).
 
 ## Backend health and cold starts
 

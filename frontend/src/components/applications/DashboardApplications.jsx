@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { AlertCircle, AlertTriangle, ArrowRight, BriefcaseBusiness, CalendarClock, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BriefcaseBusiness, CalendarClock } from 'lucide-react';
 import { fetchDashboard } from '../../services/jobApplication.service';
+import Card from '../Card';
+import { EmptyState, ErrorState, LoadingState } from '../PageState';
 import { formatDateTime } from '../../utils/format';
 import { formatDate, ROUND_TYPES, STATUS_META, STATUS_ORDER, StatusChip } from './meta';
 
 function Stat({ label, value, hint }) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3">
+    <Card className="p-3 sm:p-3">
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className="text-2xl font-semibold text-slate-900">{value ?? '—'}</p>
       {hint && <p className="text-xs text-slate-500">{hint}</p>}
-    </div>
+    </Card>
   );
 }
 
@@ -22,8 +24,8 @@ function TrendChart({ points, label }) {
   const gap = 8;
   const h = 120;
   return (
-    <figure>
-      <svg viewBox={`0 -14 ${points.length * (w + gap)} ${h + 36}`} className="h-40 w-full" role="img" aria-label={label}>
+    <figure className="relative min-w-0">
+      <svg viewBox={`0 -14 ${points.length * (w + gap)} ${h + 36}`} className="h-auto max-h-44 w-full" role="img" aria-label={label}>
         {points.map((p, i) => {
           const bh = Math.round((p.count / max) * h);
           return (
@@ -43,17 +45,19 @@ function TrendChart({ points, label }) {
         })}
         <line x1="0" x2={points.length * (w + gap)} y1={h} y2={h} className="stroke-slate-200" />
       </svg>
-      <table className="sr-only">
-        <caption>{label}</caption>
-        <tbody>
-          {points.map((p) => (
-            <tr key={p.key}>
-              <th scope="row">{p.label}</th>
-              <td>{p.count}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.key}>
+                <th scope="row">{p.label}</th>
+                <td>{p.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
@@ -69,22 +73,15 @@ export default function DashboardApplications() {
       .catch((error) => setState({ status: 'error', d: null, error }));
   }, []);
 
-  if (state.status === 'loading') {
-    return (
-      <p className="flex items-center gap-2 text-sm text-slate-600">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading applications…
-      </p>
-    );
-  }
-  if (state.status === 'error') {
-    return (
-      <p className="flex items-center gap-2 text-sm text-red-700" role="alert">
-        <AlertCircle className="h-4 w-4" aria-hidden="true" /> {state.error.message}
-      </p>
-    );
-  }
+  if (state.status === 'loading') return <LoadingState label="Loading application activity" />;
+  if (state.status === 'error') return <ErrorState>{state.error.message}</ErrorState>;
   const { d } = state;
   const t = d.totals;
+  if (t.applications === 0) {
+    return <EmptyState title="No applications yet" action={<Link className="font-semibold text-primary underline" to="/applications/new">Add an application</Link>}>
+      Once you add an application, you'll see its status and upcoming activity here.
+    </EmptyState>;
+  }
   const points =
     period === 'weekly'
       ? d.trends.weekly.map((w) => ({ key: w.start, count: w.count, label: `Week of ${formatDate(w.start)}`, short: new Date(`${w.start}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }) }))
@@ -106,49 +103,8 @@ export default function DashboardApplications() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Total applications" value={t.applications} />
-        <Stat label="Interviews scheduled" value={t.interviewsScheduled} hint="upcoming rounds" />
-        <Stat label="Offers received" value={t.offers} hint="status Selected" />
-        <Stat label="Interview conversion" value={pct(d.rates.interviewConversion)} hint={`${t.reachedInterview} of ${t.reachedApplied} applied`} />
-        <Stat label="Selection rate" value={pct(d.rates.selectionRate)} hint={`${t.reachedSelected} of ${t.reachedInterview} interviewed`} />
-        <Stat label="Pending follow-ups" value={d.followUps.pendingTotal} hint={d.followUps.overdue.length ? `${d.followUps.overdue.length} overdue` : 'none overdue'} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <h3 className="mb-3 text-sm font-semibold text-slate-900">By status</h3>
-          <ul className="space-y-2">
-            {STATUS_ORDER.map((s) => (
-              <li key={s} className="grid grid-cols-[6rem_1fr_2rem] items-center gap-2 text-sm">
-                <Link to={`/applications?status=${s}`} className="text-slate-700 hover:underline">
-                  {STATUS_META[s].label}
-                </Link>
-                <span className="h-2 overflow-hidden rounded-full bg-slate-100">
-                  <span className={`block h-full ${STATUS_META[s].dot}`} style={{ width: `${t.applications ? (t.byStatus[s] / t.applications) * 100 : 0}%` }} />
-                </span>
-                <span className="text-right font-medium text-slate-800">{t.byStatus[s]}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-1 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">Applications sent</h3>
-            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs" role="group" aria-label="Trend period">
-              {['weekly', 'monthly'].map((p) => (
-                <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)} className={`rounded-md px-2 py-1 font-medium ${period === p ? 'bg-brand-50 text-brand-800' : 'text-slate-600'}`}>
-                  {p === 'weekly' ? 'Weekly' : 'Monthly'}
-                </button>
-              ))}
-            </div>
-          </div>
-          <TrendChart points={points} label={`Applications per ${period === 'weekly' ? 'week (last 12 weeks)' : 'month (last 12 months)'}, by application date`} />
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div className="rounded-panel border border-divider bg-surface p-4">
           <h3 className="mb-2 text-sm font-semibold text-slate-900">Follow-ups</h3>
           {d.followUps.overdue.length === 0 && d.followUps.upcoming.length === 0 ? (
             <p className="text-sm text-slate-600">Nothing due in the next 14 days.</p>
@@ -172,7 +128,7 @@ export default function DashboardApplications() {
             </ul>
           )}
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="rounded-panel border border-divider bg-surface p-4">
           <h3 className="mb-2 text-sm font-semibold text-slate-900">Upcoming interviews</h3>
           {d.upcomingInterviews.length === 0 ? (
             <p className="text-sm text-slate-600">No interviews scheduled.</p>
@@ -193,7 +149,7 @@ export default function DashboardApplications() {
             </ul>
           )}
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="rounded-panel border border-divider bg-surface p-4">
           <h3 className="mb-2 text-sm font-semibold text-slate-900">Recent applications</h3>
           {d.recentApplications.length === 0 ? (
             <p className="text-sm text-slate-600">
@@ -207,7 +163,7 @@ export default function DashboardApplications() {
               {d.recentApplications.map((a) => (
                 <li key={a.id}>
                   <Link to={`/applications/${a.id}`} className="flex items-center justify-between gap-2 rounded-md p-1 hover:bg-slate-50">
-                    <span className="min-w-0 truncate text-slate-800">
+                    <span className="min-w-0 break-words text-slate-800 sm:truncate">
                       {a.jobTitle} <span className="text-slate-500">· {a.companyName}</span>
                     </span>
                     <StatusChip status={a.status} />
@@ -218,6 +174,48 @@ export default function DashboardApplications() {
           )}
         </div>
       </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <Stat label="Total applications" value={t.applications} />
+        <Stat label="Interviews scheduled" value={t.interviewsScheduled} hint="upcoming rounds" />
+        <Stat label="Offers received" value={t.offers} hint="status Selected" />
+        <Stat label="Interview conversion" value={pct(d.rates.interviewConversion)} hint={`${t.reachedInterview} of ${t.reachedApplied} applied`} />
+        <Stat label="Selection rate" value={pct(d.rates.selectionRate)} hint={`${t.reachedSelected} of ${t.reachedInterview} interviewed`} />
+        <Stat label="Pending follow-ups" value={d.followUps.pendingTotal} hint={d.followUps.overdue.length ? `${d.followUps.overdue.length} overdue` : 'none overdue'} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-panel border border-divider bg-surface p-4">
+          <h3 className="mb-3 text-sm font-semibold text-slate-900">By status</h3>
+          <ul className="space-y-2">
+            {STATUS_ORDER.map((s) => (
+              <li key={s} className="grid grid-cols-[6rem_1fr_2rem] items-center gap-2 text-sm">
+                <Link to={`/applications?status=${s}`} className="text-slate-700 hover:underline">
+                  {STATUS_META[s].label}
+                </Link>
+                <span className="h-2 overflow-hidden rounded-full bg-slate-100">
+                  <span className={`block h-full ${STATUS_META[s].dot}`} style={{ width: `${t.applications ? (t.byStatus[s] / t.applications) * 100 : 0}%` }} />
+                </span>
+                <span className="text-right font-medium text-slate-800">{t.byStatus[s]}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="rounded-panel border border-divider bg-surface p-4">
+          <div className="mb-1 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">Applications sent</h3>
+            <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs" role="group" aria-label="Trend period">
+              {['weekly', 'monthly'].map((p) => (
+                <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)} className={`rounded-md px-2 py-1 font-medium ${period === p ? 'bg-brand-50 text-brand-800' : 'text-slate-600'}`}>
+                  {p === 'weekly' ? 'Weekly' : 'Monthly'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {points.some((point) => point.count > 0) ? <TrendChart points={points} label={`Applications per ${period === 'weekly' ? 'week (last 12 weeks)' : 'month (last 12 months)'}, by application date`} /> : <p className="py-4 text-sm text-secondary">No applications sent in this period.</p>}
+        </div>
+      </div>
+
     </section>
   );
 }

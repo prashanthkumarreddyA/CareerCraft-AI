@@ -1,6 +1,9 @@
+import { ErrorState, LoadingState } from '../components/PageState';
+import Button from '../components/Button';
+import PageHeader from '../components/PageHeader';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { AlertCircle, CalendarClock, List, Loader2, Plus } from 'lucide-react';
+import { CalendarClock, List, Plus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { changeStatus, fetchBoard, undoStatus } from '../services/jobApplication.service';
 import { formatDate, STATUS_META, STATUS_ORDER } from '../components/applications/meta';
@@ -21,13 +24,13 @@ function Card({ app, busy, onMove, onDragStart, onDragEnd }) {
       }}
       onDragEnd={onDragEnd}
       data-application-id={app.id}
-      className={`rounded-lg border border-slate-200 bg-white p-3 shadow-sm ${app.allowedStatuses.length ? 'cursor-grab active:cursor-grabbing' : ''} ${busy ? 'opacity-60' : ''}`}
+      className={`min-w-0 rounded-control border border-divider bg-surface p-3 [overflow-wrap:anywhere] ${app.allowedStatuses.length ? 'cursor-grab active:cursor-grabbing' : ''} ${busy ? 'opacity-60' : ''}`}
     >
-      <Link to={`/applications/${app.id}`} className="block font-medium text-slate-900 hover:text-brand-800">
+      <Link to={`/applications/${app.id}`} className="block font-semibold text-ink hover:text-primary hover:underline">
         {app.jobTitle}
       </Link>
-      <p className="text-sm text-slate-600">{app.companyName}</p>
-      <p className="mt-1 text-xs text-slate-500">{app.applicationDate ? `Applied ${formatDate(app.applicationDate)}` : 'Not applied yet'}</p>
+      <p className="text-sm text-secondary">{app.companyName}</p>
+      <p className="mt-1 text-xs text-secondary">{app.applicationDate ? `Applied ${formatDate(app.applicationDate)}` : 'Not applied yet'}</p>
       {app.nextInterview && (
         <p className="mt-1 flex items-center gap-1 text-xs text-violet-700">
           <CalendarClock className="h-3 w-3" aria-hidden="true" />
@@ -42,7 +45,7 @@ function Card({ app, busy, onMove, onDragStart, onDragEnd }) {
             value=""
             disabled={busy}
             onChange={(e) => e.target.value && onMove(app, e.target.value)}
-            className="w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+            className="block min-h-11 min-w-0 w-full rounded-control border border-control bg-surface px-3 py-2 text-base text-ink lg:min-h-10 lg:text-sm"
           >
             <option value="">Move to…</option>
             {app.allowedStatuses.map((s) => (
@@ -93,7 +96,7 @@ export default function ApplicationBoardPage() {
             Moved to {STATUS_META[to].label}.
             <button
               type="button"
-              className="font-medium text-brand-800 underline"
+              className="min-h-11 px-2 font-semibold text-primary underline lg:min-h-10"
               onClick={async () => {
                 toast.dismiss(t.id);
                 try {
@@ -122,37 +125,26 @@ export default function ApplicationBoardPage() {
   const board = state.board;
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Application board</h1>
-          <p className="text-sm text-slate-600">Drag a card to change its status, or use its “Move to…” menu.</p>
-        </div>
-        <div className="flex gap-2">
-          <Link to="/applications" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+      <PageHeader title="Application board" description="Move cards between stages by dragging them or using the Move to menu." actions={<div className="flex flex-wrap gap-2">
+          <Link to="/applications" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-control bg-surface px-3 text-sm font-semibold text-ink hover:bg-canvas lg:min-h-10">
             <List className="h-4 w-4" aria-hidden="true" /> List
           </Link>
-          <Link to="/applications/new" className="inline-flex items-center gap-1.5 rounded-lg bg-brand-800 px-3 py-2 text-sm font-medium text-white hover:bg-brand-900">
+          <Link to="/applications/new" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-transparent bg-primary px-3 text-sm font-semibold text-white hover:bg-primary-hover lg:min-h-10">
             <Plus className="h-4 w-4" aria-hidden="true" /> New application
           </Link>
-        </div>
-      </div>
+        </div>} />
 
-      {state.status === 'loading' && (
-        <p className="flex items-center gap-2 text-sm text-slate-600">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading board…
-        </p>
-      )}
+      {state.status === 'loading' && <LoadingState label="Loading board" />}
       {state.status === 'error' && (
-        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>{state.error.message}</p>
-        </div>
+        <ErrorState action={<Button variant="secondary" onClick={load}>Try again</Button>}>
+          {state.error.message}
+        </ErrorState>
       )}
       {board?.truncated && <p className="text-sm text-amber-800">Showing the {board.total} most recently updated applications. Use the list view to see all.</p>}
 
       {board && (
-        <div className="-mx-4 overflow-x-auto px-4 pb-2">
-          <div className="grid min-w-[1080px] grid-cols-6 gap-3">
+        <div role="region" aria-label="Application stages" tabIndex={0} className="w-full min-w-0 overflow-x-auto rounded-panel p-1 pb-3 focus-visible:outline-offset-[-2px]">
+          <div className="grid min-w-[1200px] grid-cols-6 gap-3">
             {STATUS_ORDER.map((status) => {
               const allowed = !dragged || dragged.status === status || dragged.allowedStatuses.includes(status);
               const target = dragged && dragged.status !== status && dragged.allowedStatuses.includes(status);
@@ -175,17 +167,17 @@ export default function ApplicationBoardPage() {
                     setDragged(null);
                     if (card && target) onMove(card, status);
                   }}
-                  className={`flex min-h-[320px] flex-col rounded-xl border-t-4 bg-slate-100/70 p-2 transition ${STATUS_META[status].column} ${allowed ? '' : 'opacity-40'} ${over === status ? 'ring-2 ring-brand-400' : ''}`}
+                  className={`flex min-h-[320px] flex-col min-w-0 rounded-panel border border-divider border-t-4 bg-canvas p-2 ${STATUS_META[status].column} ${allowed ? '' : 'opacity-40'} ${over === status ? 'ring-2 ring-inset ring-primary' : ''}`}
                 >
                   <h2 className="mb-2 flex items-center justify-between px-1 text-sm font-semibold text-slate-800">
                     {STATUS_META[status].label}
-                    <span className="rounded-full bg-white px-2 text-xs font-medium text-slate-600">{board.columns[status].length}</span>
+                    <span className="rounded-full border border-divider bg-surface px-2 text-xs font-semibold text-secondary">{board.columns[status].length}</span>
                   </h2>
                   <ul className="flex flex-1 flex-col gap-2">
                     {board.columns[status].map((app) => (
                       <Card key={app.id} app={app} busy={busyId === app.id} onMove={onMove} onDragStart={setDragged} onDragEnd={() => (setDragged(null), setOver(null))} />
                     ))}
-                    {board.columns[status].length === 0 && <li className="rounded-lg border border-dashed border-slate-300 p-3 text-center text-xs text-slate-500">No applications</li>}
+                    {board.columns[status].length === 0 && <li className="rounded-lg border border-dashed border-slate-300 p-3 text-center text-xs text-secondary">No applications</li>}
                   </ul>
                 </section>
               );

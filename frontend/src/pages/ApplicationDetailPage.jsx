@@ -1,6 +1,10 @@
+import { ErrorState, LoadingState } from '../components/PageState';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import PageHeader from '../components/PageHeader';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Pencil, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '../components/ConfirmDialog';
 import * as svc from '../services/jobApplication.service';
@@ -9,9 +13,9 @@ import { FollowUpsPanel, InterviewsPanel, ResumePanel, StatusPanel } from '../co
 
 function Row({ label, children }) {
   return (
-    <div className="grid grid-cols-[9rem_1fr] gap-2 py-1.5 text-sm">
+    <div className="grid gap-1 py-2 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-2 text-sm">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="min-w-0 break-words text-slate-800">{children || '—'}</dd>
+      <dd className="min-w-0 [overflow-wrap:anywhere] text-ink">{children || '—'}</dd>
     </div>
   );
 }
@@ -88,55 +92,45 @@ export default function ApplicationDetailPage() {
     }
   }
 
-  if (state.status === 'loading') {
-    return (
-      <p className="flex items-center gap-2 text-sm text-slate-600">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading application…
-      </p>
-    );
-  }
+  if (state.status === 'loading') return <LoadingState label="Loading application" />;
   if (state.status === 'error') {
     return (
       <div className="space-y-4">
-        <Link to="/applications" className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+        <Link to="/applications" className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold text-secondary hover:bg-brand-50 hover:text-primary lg:min-h-10">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Applications
         </Link>
-        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>{state.error.status === 404 ? 'This application does not exist or belongs to another account.' : state.error.message}</p>
-        </div>
+        <ErrorState>{state.error.status === 404 ? 'This application does not exist or belongs to another account.' : state.error.message}</ErrorState>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <Link to="/applications" className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
+      <Link to="/applications" className="inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-semibold text-secondary hover:bg-brand-50 hover:text-primary lg:min-h-10">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Applications
       </Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-slate-900">{app.jobTitle}</h1>
-          <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-            {app.companyName}
-            {app.location && <span>· {app.location}</span>}
-            <StatusChip status={app.status} />
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link to={`/applications/${app.id}/edit`} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-            <Pencil className="h-4 w-4" aria-hidden="true" /> Edit
+      <PageHeader
+        title={<span className="[overflow-wrap:anywhere]">{app.jobTitle}</span>}
+        description={<span className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+          <span>{app.companyName}{app.location && ` · ${app.location}`}</span>
+          <StatusChip status={app.status} />
+        </span>}
+        actions={<div className="flex flex-wrap gap-2">
+          <Link to={`/applications/${app.id}/edit`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-transparent bg-primary px-3 text-sm font-semibold text-white hover:bg-primary-hover lg:min-h-10">
+            <Pencil className="size-4" aria-hidden="true" /> Edit
           </Link>
-          <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
-            <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete
-          </button>
-        </div>
-      </div>
+          <Button variant="secondary" className="!text-danger" onClick={() => setConfirmDelete(true)}>
+            <Trash2 className="size-4" aria-hidden="true" /> Delete
+          </Button>
+        </div>}
+      />
 
-      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <div className="space-y-6">
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="details-heading">
-            <h2 id="details-heading" className="mb-2 font-semibold text-slate-900">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-6">
+          <InterviewsPanel app={app} run={run} />
+          <FollowUpsPanel app={app} run={run} />
+          <Card as="section" aria-labelledby="details-heading">
+            <h2 id="details-heading" className="mb-3 text-section font-semibold text-ink">
               Details
             </h2>
             <dl className="divide-y divide-slate-100">
@@ -156,11 +150,9 @@ export default function ApplicationDetailPage() {
             </dl>
             <details className="mt-3">
               <summary className="cursor-pointer text-sm font-medium text-brand-800">Saved job description{app.jobDescription ? '' : ' (none)'}</summary>
-              {app.jobDescription && <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-sm text-slate-700">{app.jobDescription}</pre>}
+              {app.jobDescription && <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-control bg-canvas p-3 font-sans text-sm text-slate-700">{app.jobDescription}</pre>}
             </details>
-          </section>
-          <InterviewsPanel app={app} run={run} />
-          <FollowUpsPanel app={app} run={run} />
+          </Card>
         </div>
         <div className="space-y-6">
           <StatusPanel app={app} run={run} />

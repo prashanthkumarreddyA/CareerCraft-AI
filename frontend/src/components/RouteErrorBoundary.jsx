@@ -1,5 +1,5 @@
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
-import { AlertTriangle } from 'lucide-react';
+import { EmptyState } from './PageState';
 
 export default function RouteErrorBoundary() {
   const error = useRouteError();
@@ -7,13 +7,14 @@ export default function RouteErrorBoundary() {
   if (import.meta.env.DEV) console.error(error);
 
   return (
-    <div className="mx-auto mt-24 max-w-md rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-      <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" aria-hidden="true" />
-      <h1 className="mt-4 text-lg font-semibold text-slate-900">Something went wrong</h1>
-      <p className="mt-2 text-sm text-slate-600">{message}</p>
-      <Link to="/" className="mt-6 inline-block rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-900">
-        Back to dashboard
-      </Link>
+    <div className="mx-auto max-w-md px-4 py-12">
+      <EmptyState
+        heading="h1"
+        title="Something went wrong"
+        action={<Link to="/" className="inline-flex min-h-11 items-center rounded-control bg-primary px-3 text-sm font-semibold text-white hover:bg-primary-hover lg:min-h-10">Back to dashboard</Link>}
+      >
+        {message}
+      </EmptyState>
     </div>
   );
 }

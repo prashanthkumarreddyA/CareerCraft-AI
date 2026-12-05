@@ -53,8 +53,10 @@ Gemini can extract profile data and propose tailoring changes. JavaScript verifi
 
 ## Screenshots
 
-_Add screenshots here (dashboard, job analysis, tailoring review, application board). Use fictional
-data only – never a real resume._
+The redesigned workspace includes a desktop sidebar and mobile navigation drawer, a structured
+profile editor, evidence-led job analysis, a tailoring review and PDF export screen, and application
+tracking in list and board views. The [UI QA report](docs/ui/phase-f-final-qa-report.md) links to
+local screenshots captured with synthetic data. Git excludes generated screenshots.
 
 ## Documentation
 

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { FilePen, Loader2, Sparkles } from 'lucide-react';
+import { FilePen, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
+import Button from '../Button';
+import Card from '../Card';
+import { ErrorState } from '../PageState';
 import { createTailoredResume, listTailoredResumes } from '../../services/tailoredResume.service';
 import { formatDateTime } from '../../utils/format';
 
@@ -26,7 +29,7 @@ export default function TailoringSection({ analysisId, stale = false }) {
     setError(null);
     try {
       const version = await createTailoredResume(analysisId);
-      toast.success(`Version ${version.versionNumber} is ready for review.`);
+      toast.success(`Version ${version.versionNumber} is ready for review.`, { id: `tailoring-progress-${version.id}` });
       navigate(`/tailored-resumes/${version.id}`);
     } catch (err) {
       setError(err);
@@ -37,26 +40,25 @@ export default function TailoringSection({ analysisId, stale = false }) {
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="tailoring-heading">
+    <Card as="section" aria-labelledby="tailoring-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="tailoring-heading" className="flex items-center gap-2 font-semibold text-slate-900">
+          <h2 id="tailoring-heading" className="flex items-center gap-2 text-section font-semibold text-ink">
             <FilePen className="h-4 w-4 text-brand-700" aria-hidden="true" /> Tailored resumes
           </h2>
-          <p className="text-sm text-slate-600">Proposes wording and ordering changes backed by your master resume. You review every change; your master resume is never modified.</p>
+          <p className="text-sm text-secondary">Review evidence-backed wording and ordering suggestions for this job.</p>
         </div>
-        <button
-          type="button"
+        <Button
           onClick={create}
-          disabled={creating || stale}
-          title={stale ? 'This analysis is outdated: run a new analysis first' : undefined}
-          className="inline-flex items-center gap-2 rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-900 disabled:opacity-60">
-          {creating ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+          pending={creating}
+          disabled={stale}
+          title={stale ? 'This analysis is outdated: run a new analysis first' : undefined}>
+          {!creating && <Sparkles className="size-4" aria-hidden="true" />}
           {creating ? 'Preparing suggestions…' : 'Create tailored version'}
-        </button>
+        </Button>
       </div>
-      {creating && <p className="mt-2 text-sm text-slate-600">The AI drafts suggestions and the fact checker verifies each one. This can take up to a few minutes.</p>}
-      {error && <p className="mt-2 text-sm text-red-700">{error.message}</p>}
+      {creating && <p role="status" className="mt-2 text-sm text-secondary">Drafting and checking suggestions. This can take a few minutes.</p>}
+      {error && <div className="mt-3"><ErrorState>{error.message}</ErrorState></div>}
       {items?.length > 0 && (
         <ul className="mt-4 divide-y divide-slate-100">
           {items.map((v) => (
@@ -73,6 +75,6 @@ export default function TailoringSection({ analysisId, stale = false }) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

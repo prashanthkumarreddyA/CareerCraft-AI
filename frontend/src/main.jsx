@@ -11,7 +11,12 @@ createRoot(document.getElementById('root')).render(
     <BackendStatusProvider>
       <AuthProvider>
         <App />
-        <Toaster position="top-right" toastOptions={{ className: 'text-sm', duration: 5000 }} />
+        <Toaster
+          position="top-right"
+          containerClassName="workspace-toaster"
+          containerStyle={{ top: '4.75rem', left: '1rem', right: '1rem' }}
+          toastOptions={{ className: 'workspace-toast text-sm', duration: 5000 }}
+        />
       </AuthProvider>
     </BackendStatusProvider>
   </StrictMode>,

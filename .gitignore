@@ -36,6 +36,9 @@ research/phase1/output/
 research/**/output/
 research/**/*.png
 
+# --- Local UI audit and visual regression captures --------------------------
+/docs/ui/screenshots/
+
 # --- Runtime uploads, temp files, extracted data ----------------------------
 uploads/
 tmp/

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Check, RotateCcw, X } from 'lucide-react';
 import { DecisionBadge } from './ChangeCard';
 
-const btn = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
+const btn = 'min-h-11 lg:min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
 
 function SkillsColumn({ groups }) {
   return (
@@ -39,18 +39,18 @@ export default function OrderChangeCard({ change, title, bullets, readOnly, onDe
   };
   const isSkills = change.type === 'skills_order';
   return (
-    <article className="rounded-xl border border-slate-200 bg-white shadow-sm" aria-label={title}>
+    <article className="min-w-0 wrap-anywhere rounded-panel border border-divider bg-surface" aria-label={title}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
         <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
         <DecisionBadge change={change} />
       </header>
-      <div className="grid gap-4 p-4 md:grid-cols-2">
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Original order</p>
+      <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
+        <div className="min-w-0 rounded-control bg-canvas p-3">
+          <p className="mb-1 text-xs font-semibold text-secondary">Original order</p>
           {isSkills ? <SkillsColumn groups={change.original} /> : <BulletColumn bullets={bullets} />}
         </div>
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Proposed order</p>
+        <div className="min-w-0 rounded-control bg-brand-50 p-3">
+          <p className="mb-1 text-xs font-semibold text-secondary">Proposed order</p>
           {isSkills ? <SkillsColumn groups={change.proposed} /> : <BulletColumn bullets={change.proposed.map((i) => bullets[i])} />}
         </div>
       </div>

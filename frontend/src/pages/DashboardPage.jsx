@@ -6,14 +6,15 @@ import { useMasterResume } from '../hooks/useMasterResume';
 import { API_URL } from '../utils/env';
 import { formatDateTime } from '../utils/format';
 import { listJobAnalyses } from '../services/jobAnalysis.service';
+import PageHeader from '../components/PageHeader';
+import Card from '../components/Card';
 import DashboardApplications from '../components/applications/DashboardApplications';
 
-function MasterResumeCard() {
-  const { status, resume, error } = useMasterResume();
+function MasterResumeCard({ status, resume, error }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <Card as="section">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-800">
             <FileText className="h-5 w-5" aria-hidden="true" />
           </span>
@@ -21,23 +22,24 @@ function MasterResumeCard() {
             <h2 className="font-semibold text-slate-900">Master resume</h2>
             {status === 'loading' && <p className="text-sm text-slate-500">Checking…</p>}
             {status === 'error' && <p className="text-sm text-red-700">{error?.message}</p>}
-            {status === 'ready' && !resume && <p className="text-sm text-slate-600">Not uploaded yet. Upload your original resume PDF to get started.</p>}
+            {status === 'ready' && !resume && <p className="text-sm text-slate-600">Create a manual profile or upload a PDF.</p>}
             {status === 'ready' && resume && (
-              <p className="truncate text-sm text-slate-600">
-                <span className="font-medium text-slate-900">{resume.originalFileName}</span> · uploaded {formatDateTime(resume.uploadedAt)}
+              <p className="break-words text-sm text-slate-600 sm:truncate">
+                <span className="font-medium text-ink">{resume.hasPdf ? resume.originalFileName : 'Manual profile'}</span>
+                {' · '}{resume.hasPdf ? `Uploaded ${formatDateTime(resume.uploadedAt)}` : 'Ready for job analysis'}
               </p>
             )}
           </div>
         </div>
         <Link to="/master-resume" className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-900">
-          {status === 'ready' && !resume ? 'Upload' : 'Manage'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          {status === 'ready' && !resume ? 'Set up profile' : 'Manage'} <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
-    </section>
+    </Card>
   );
 }
 
-function JobAnalysisCard() {
+function JobAnalysisCard({ needsProfile }) {
   const [state, setState] = useState({ status: 'loading', total: 0, latest: null });
   useEffect(() => {
     let active = true;
@@ -48,10 +50,11 @@ function JobAnalysisCard() {
       active = false;
     };
   }, []);
+  if (needsProfile && !state.latest) return null;
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <Card as="section">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-800">
             <ScanSearch className="h-5 w-5" aria-hidden="true" />
           </span>
@@ -61,9 +64,12 @@ function JobAnalysisCard() {
             {state.status === 'error' && <p className="text-sm text-slate-500">Saved analyses could not be loaded.</p>}
             {state.status === 'ready' && !state.latest && <p className="text-sm text-slate-600">Compare a job description with your master resume.</p>}
             {state.status === 'ready' && state.latest && (
-              <p className="truncate text-sm text-slate-600">
-                {state.total} saved · latest: <span className="font-medium text-slate-900">{state.latest.jobTitle}</span> at {state.latest.companyName} ({state.latest.matchPercentage}%)
-              </p>
+              <div className="space-y-1">
+                <p className="break-words text-sm text-secondary sm:truncate">
+                  {state.total} saved · latest: <span className="font-medium text-ink">{state.latest.jobTitle}</span> at {state.latest.companyName} ({state.latest.matchPercentage}%)
+                </p>
+                {state.latest.stale && <span className="inline-block rounded-control bg-attention-tint px-2 py-1 text-xs font-medium text-attention">Latest analysis outdated</span>}
+              </div>
             )}
           </div>
         </div>
@@ -71,7 +77,7 @@ function JobAnalysisCard() {
           Analyse <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -87,26 +93,47 @@ function Row({ label, children }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3 text-sm">
       <dt className="text-slate-500">{label}</dt>
-      <dd className="text-right font-medium text-slate-900">{children}</dd>
+      <dd className="min-w-0 break-words text-right font-medium text-slate-900">{children}</dd>
     </div>
   );
 }
 
 export default function DashboardPage() {
   const { status, health, error, checkedAt, recheck } = useBackendStatus();
+  const profile = useMasterResume();
+  const needsProfile = profile.status === 'ready' && !profile.resume;
   const busy = status === 'checking' || status === 'waking';
   const [dbLabel, dbClass] = DB_LABELS[health?.dependencies?.database] ?? ['—', 'text-slate-500'];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-600">Your applications, master resume, job description analyses and system status.</p>
-      </div>
+      <PageHeader
+        title="Dashboard"
+        description="See what needs attention and pick up your job search."
+        actions={profile.status === 'ready' && (
+          <div className="flex flex-wrap gap-2">
+            {profile.resume && (
+              <Link to="/job-analysis" className="inline-flex min-h-11 items-center rounded-control border border-control bg-surface px-3 text-sm font-semibold text-ink hover:bg-canvas lg:min-h-10">
+                Analyse a job
+              </Link>
+            )}
+            <Link to={needsProfile ? '/master-resume' : '/applications/new'} className="inline-flex min-h-11 items-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover lg:min-h-10">
+              {needsProfile ? 'Set up your profile' : 'New application'} <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+      />
 
+      {needsProfile && (
+        <Card as="section" className="space-y-2 border-info-tint">
+          <h2 className="text-section font-semibold">Start with your master profile</h2>
+          <p className="text-sm text-secondary">Upload a PDF resume or enter your details manually. A saved profile gives job analysis a record of your experience and skills.</p>
+        </Card>
+      )}
+
+      {!needsProfile && <MasterResumeCard {...profile} />}
       <DashboardApplications />
-      <MasterResumeCard />
-      <JobAnalysisCard />
+      <JobAnalysisCard needsProfile={needsProfile} />
 
       {status === 'waking' && (
         <div className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -127,12 +154,12 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-          <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <Server className="h-4 w-4 text-brand-700" aria-hidden="true" />
-            System status
-          </h2>
+      <details className="rounded-panel border border-divider bg-surface">
+        <summary className="cursor-pointer rounded-panel px-5 py-3 text-sm font-semibold text-ink">
+          <Server className="mx-2 inline size-4 text-primary" aria-hidden="true" />
+          System status
+        </summary>
+        <div className="flex justify-end border-y border-divider px-5 py-3">
           <button
             type="button"
             onClick={recheck}
@@ -158,7 +185,7 @@ export default function DashboardPage() {
           <Row label="API version">{health?.version ?? '—'}</Row>
           <Row label="Last checked">{checkedAt ? checkedAt.toLocaleTimeString() : '—'}</Row>
         </dl>
-      </section>
+      </details>
     </div>
   );
 }

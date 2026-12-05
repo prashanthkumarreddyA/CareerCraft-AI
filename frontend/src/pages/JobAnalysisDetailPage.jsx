@@ -1,6 +1,8 @@
+import PageHeader from '../components/PageHeader';
+import { ErrorState, LoadingState } from '../components/PageState';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertCircle, AlertTriangle, ArrowLeft, Briefcase, BriefcaseBusiness, ChevronRight, Loader2, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BriefcaseBusiness, ChevronRight, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '../components/ConfirmDialog';
 import MatchScoreCard from '../components/job-analysis/MatchScoreCard';
@@ -141,9 +143,7 @@ export default function JobAnalysisDetailPage() {
     return (
       <div className="space-y-4">
         {back}
-        <p className="flex items-center gap-2 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading analysis…
-        </p>
+        <LoadingState label="Loading analysis" />
       </div>
     );
   }
@@ -151,10 +151,7 @@ export default function JobAnalysisDetailPage() {
     return (
       <div className="space-y-4">
         {back}
-        <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <p>{state.error.status === 404 ? 'This analysis does not exist or has been deleted.' : state.error.message}</p>
-        </div>
+        <ErrorState>{state.error.status === 404 ? 'This analysis does not exist or has been deleted.' : state.error.message}</ErrorState>
       </div>
     );
   }
@@ -164,38 +161,31 @@ export default function JobAnalysisDetailPage() {
   return (
     <div className="space-y-6">
       {back}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-800">
-            <Briefcase className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900">{analysis.jobTitle}</h1>
-            <p className="text-sm text-slate-600">
-              {analysis.companyName} · analysed {formatDateTime(analysis.createdAt)}
-            </p>
+      <PageHeader
+        title={<span className="wrap-anywhere">{analysis.jobTitle}</span>}
+        description={`${analysis.companyName} · analysed ${formatDateTime(analysis.createdAt)}`}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/applications/new?analysis=${analysis.id}`} className="inline-flex min-h-11 items-center gap-2 rounded-control border border-control bg-surface px-3 text-sm font-semibold text-ink hover:bg-canvas lg:min-h-10">
+              <BriefcaseBusiness className="size-4" aria-hidden="true" /> Track this job
+            </Link>
+            <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-sm font-semibold text-danger hover:bg-danger-tint lg:min-h-10">
+              <Trash2 className="size-4" aria-hidden="true" /> Delete
+            </button>
           </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/applications/new?analysis=${analysis.id}`} className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-800 hover:bg-brand-100">
-            <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" /> Track this job
-          </Link>
-          <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
-            <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {analysis.stale && (
         <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-            <span className="font-semibold">Outdated analysis.</span> Your master resume was replaced after this analysis, so its matches may no longer be accurate and it cannot be used for new tailored versions. Run a new analysis of this job description.
+            <span className="font-semibold">Outdated analysis.</span> Your master profile has changed since this analysis. Run a new analysis of this job description before creating another tailored version.
           </p>
         </div>
       )}
 
-      <MatchScoreCard score={matchAnalysis.score} />
+      <MatchScoreCard score={matchAnalysis.score} requirements={matchAnalysis.requirements} />
 
       <TailoringSection analysisId={analysis.id} stale={analysis.stale} />
 
@@ -210,8 +200,6 @@ export default function JobAnalysisDetailPage() {
         </div>
       )}
 
-      <KeywordGroups keywordAnalysis={analysis.keywordAnalysis} />
-
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
           <RequirementGroups requirements={matchAnalysis.requirements} />
@@ -221,10 +209,12 @@ export default function JobAnalysisDetailPage() {
           <JobOverview analysis={analysis} />
           <details className="rounded-xl border border-slate-200 bg-white shadow-sm">
             <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-slate-800 hover:bg-slate-50">Job description as analysed</summary>
-            <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap border-t border-slate-200 px-5 py-3 font-sans text-sm text-slate-700">{analysis.jobDescription}</pre>
+            <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap wrap-anywhere border-t border-slate-200 px-5 py-3 font-sans text-sm text-slate-700">{analysis.jobDescription}</pre>
           </details>
         </div>
       </div>
+
+      <KeywordGroups keywordAnalysis={analysis.keywordAnalysis} />
 
       <ConfirmDialog
         open={confirmDelete}

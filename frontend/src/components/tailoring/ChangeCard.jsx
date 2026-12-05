@@ -78,7 +78,7 @@ function ReviewPanel({ issues, checked, onChange, id }) {
   );
 }
 
-const btn = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
+const btn = 'min-h-11 lg:min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Summary / bullet text change: original | proposed, explanation, evidence, and decisions. */
 export default function ChangeCard({ change, title, readOnly, onDecide }) {
@@ -123,18 +123,18 @@ export default function ChangeCard({ change, title, readOnly, onDecide }) {
   }
 
   return (
-    <article className="rounded-xl border border-slate-200 bg-white shadow-sm" aria-label={title}>
+    <article className="min-w-0 wrap-anywhere rounded-panel border border-divider bg-surface" aria-label={title}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5">
         <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
         <DecisionBadge change={change} />
       </header>
-      <div className="grid gap-4 p-4 md:grid-cols-2">
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Original</p>
+      <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2">
+        <div className="min-w-0 rounded-control bg-canvas p-3">
+          <p className="mb-1 text-xs font-semibold text-secondary">Original</p>
           <Diff parts={diff.before} mode="removed" />
         </div>
-        <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{change.decision === 'edited' ? 'Your edit' : 'Proposed'}</p>
+        <div className="min-w-0 rounded-control bg-brand-50 p-3">
+          <p className="mb-1 text-xs font-semibold text-secondary">{change.decision === 'edited' ? 'Your edit' : 'Proposed'}</p>
           <Diff parts={diff.after} mode="added" />
         </div>
       </div>
@@ -185,7 +185,7 @@ export default function ChangeCard({ change, title, readOnly, onDecide }) {
 
         {editing && (
           <div className="space-y-2">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500" htmlFor={`edit-${change.changeId}`}>
+            <label className="block text-xs font-semibold text-secondary" htmlFor={`edit-${change.changeId}`}>
               Your wording
             </label>
             <textarea
@@ -198,7 +198,7 @@ export default function ChangeCard({ change, title, readOnly, onDecide }) {
                 setConfirm(false);
                 setEditReviewChecked(false);
               }}
-              className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+              className="block w-full rounded-control border border-control px-3 py-2 text-base lg:text-sm"
             />
             {editErrors.length > 0 && (
               <div className="space-y-2">

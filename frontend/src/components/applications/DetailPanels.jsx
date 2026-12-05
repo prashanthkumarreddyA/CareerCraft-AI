@@ -1,3 +1,5 @@
+import Button from '../Button';
+import Card from '../Card';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, CalendarClock, CheckCircle2, Download, ExternalLink, FileText, History, Plus, Trash2, Undo2, X } from 'lucide-react';
@@ -8,20 +10,16 @@ import { fetchTailoredPdf, fetchTailoredPdfDownloadUrl, listTailoredResumes } fr
 import { formatDateTime } from '../../utils/format';
 import { formatDate, fromLocalInput, RESULTS, ROUND_TYPES, STATUS_META, StatusChip, todayLocal, toLocalInput } from './meta';
 
-const card = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
-const input = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100';
-const btn = 'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50';
-const primary = `${btn} border-brand-800 bg-brand-800 text-white hover:bg-brand-900`;
-const secondary = `${btn} border-slate-300 text-slate-700 hover:bg-slate-50`;
+const input = 'mt-1 block min-h-11 min-w-0 w-full rounded-control border border-control bg-surface px-3 py-2 text-base text-ink lg:min-h-10 lg:text-sm';
 
 /* ------------------------------------------------------------------ status */
 
 export function StatusPanel({ app, run }) {
   const [note, setNote] = useState('');
   return (
-    <section className={card} aria-labelledby="status-heading">
+    <Card as="section" className="[overflow-wrap:anywhere]" aria-labelledby="status-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="status-heading" className="font-semibold text-slate-900">
+        <h2 id="status-heading" className="text-section font-semibold text-ink">
           Status
         </h2>
         <StatusChip status={app.status} />
@@ -34,9 +32,9 @@ export function StatusPanel({ app, run }) {
           <input id="status-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={input} placeholder="e.g. Applied through the careers page" />
           <div className="flex flex-wrap gap-2">
             {app.allowedStatuses.map((s) => (
-              <button key={s} type="button" className={secondary} onClick={async () => (await run((a) => a.changeStatus(s, note.trim()))) && setNote('')}>
+              <Button key={s} type="button" variant="secondary" onClick={async () => (await run((a) => a.changeStatus(s, note.trim()))) && setNote('')}>
                 <span className={`h-2 w-2 rounded-full ${STATUS_META[s].dot}`} aria-hidden="true" /> Move to {STATUS_META[s].label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -44,9 +42,9 @@ export function StatusPanel({ app, run }) {
         <p className="mt-3 text-sm text-slate-600">{STATUS_META[app.status].label} is a final status.</p>
       )}
       {app.canUndo && (
-        <button type="button" className={`${secondary} mt-3`} onClick={() => run((a) => a.undoStatus())}>
+        <Button type="button" variant="secondary" className="mt-3" onClick={() => run((a) => a.undoStatus())}>
           <Undo2 className="h-4 w-4" aria-hidden="true" /> Undo last change
-        </button>
+        </Button>
       )}
       <h3 className="mt-5 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
         <History className="h-4 w-4" aria-hidden="true" /> History
@@ -61,7 +59,7 @@ export function StatusPanel({ app, run }) {
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   );
 }
 
@@ -87,7 +85,7 @@ function LinkEditor({ app, run, onClose }) {
   }, [analysisId]);
 
   return (
-    <div className="mt-3 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div className="mt-3 space-y-3 rounded-control border border-divider bg-canvas p-3">
       <label className="block text-sm">
         <span className="font-medium text-slate-700">Job analysis</span>
         <select
@@ -118,13 +116,13 @@ function LinkEditor({ app, run, onClose }) {
           ))}
         </select>
       </label>
-      <div className="flex gap-2">
-        <button type="button" className={primary} onClick={async () => (await run((a) => a.setLinks({ jobAnalysisId: analysisId || null, tailoredResumeId: versionId || null }))) && onClose()}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={async () => (await run((a) => a.setLinks({ jobAnalysisId: analysisId || null, tailoredResumeId: versionId || null }))) && onClose()}>
           Save links
-        </button>
-        <button type="button" className={secondary} onClick={onClose}>
+        </Button>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -148,15 +146,15 @@ export function ResumePanel({ app, run }) {
     }
   }
   return (
-    <section className={card} aria-labelledby="resume-heading">
+    <Card as="section" className="[overflow-wrap:anywhere]" aria-labelledby="resume-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="resume-heading" className="flex items-center gap-2 font-semibold text-slate-900">
+        <h2 id="resume-heading" className="flex items-center gap-2 text-section font-semibold text-ink">
           <FileText className="h-4 w-4 text-brand-700" aria-hidden="true" /> Resume used
         </h2>
         {!editing && (
-          <button type="button" className={secondary} onClick={() => setEditing(true)}>
+          <Button type="button" variant="secondary" onClick={() => setEditing(true)}>
             {analysis || version ? 'Change' : 'Link analysis / resume'}
-          </button>
+          </Button>
         )}
       </div>
       {editing && <LinkEditor app={app} run={run} onClose={() => setEditing(false)} />}
@@ -193,12 +191,12 @@ export function ResumePanel({ app, run }) {
               </p>
               {version.hasPdf && (
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" className={secondary} onClick={() => setPreview((p) => !p)}>
+                  <Button type="button" variant="secondary" onClick={() => setPreview((p) => !p)}>
                     <FileText className="h-4 w-4" aria-hidden="true" /> {preview ? 'Hide PDF' : 'View PDF'}
-                  </button>
-                  <button type="button" className={secondary} onClick={download}>
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={download}>
                     <Download className="h-4 w-4" aria-hidden="true" /> Download PDF
-                  </button>
+                  </Button>
                 </div>
               )}
               {preview && version.hasPdf && (
@@ -233,7 +231,7 @@ export function ResumePanel({ app, run }) {
           </ul>
         </details>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -246,7 +244,7 @@ function InterviewForm({ onSubmit, onCancel }) {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
     <form
-      className="mt-3 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2"
+      className="mt-3 grid gap-3 rounded-control border border-divider bg-canvas p-3 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
         const scheduledAt = fromLocalInput(f.scheduledAt);
@@ -263,7 +261,7 @@ function InterviewForm({ onSubmit, onCancel }) {
         return undefined;
       }}
     >
-      <label className="text-sm">
+      <label className="min-w-0 text-sm">
         <span className="font-medium text-slate-700">Round type</span>
         <select value={f.roundType} onChange={set('roundType')} className={input}>
           {Object.entries(ROUND_TYPES).map(([v, l]) => (
@@ -273,33 +271,33 @@ function InterviewForm({ onSubmit, onCancel }) {
           ))}
         </select>
       </label>
-      <label className="text-sm">
+      <label className="min-w-0 text-sm">
         <span className="font-medium text-slate-700">Date and time (your time zone)</span>
         <input type="datetime-local" value={f.scheduledAt} onChange={set('scheduledAt')} className={input} required />
       </label>
-      <label className="text-sm">
+      <label className="min-w-0 text-sm">
         <span className="font-medium text-slate-700">Duration (minutes)</span>
         <input type="number" min="5" max="600" value={f.durationMinutes} onChange={set('durationMinutes')} className={input} />
       </label>
-      <label className="text-sm">
+      <label className="min-w-0 text-sm">
         <span className="font-medium text-slate-700">Interviewer</span>
         <input value={f.interviewer} onChange={set('interviewer')} maxLength={200} className={input} />
       </label>
-      <label className="text-sm sm:col-span-2">
+      <label className="min-w-0 text-sm sm:col-span-2">
         <span className="font-medium text-slate-700">Meeting link</span>
         <input type="url" value={f.meetingLink} onChange={set('meetingLink')} placeholder="https://" maxLength={2048} className={input} />
       </label>
-      <label className="text-sm sm:col-span-2">
+      <label className="min-w-0 text-sm sm:col-span-2">
         <span className="font-medium text-slate-700">Notes</span>
         <textarea rows={2} value={f.notes} onChange={set('notes')} maxLength={5000} className={input} />
       </label>
-      <div className="flex gap-2 sm:col-span-2">
-        <button type="submit" className={primary}>
+      <div className="flex flex-wrap gap-2 sm:col-span-2">
+        <Button type="submit">
           Add round
-        </button>
-        <button type="button" className={secondary} onClick={onCancel}>
+        </Button>
+        <Button type="button" variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -336,17 +334,17 @@ function InterviewItem({ iv, run }) {
           {cancelled && <p className="text-xs text-slate-600">Cancelled {formatDateTime(iv.cancelledAt)}{iv.cancelReason ? ` · ${iv.cancelReason}` : ''}</p>}
         </div>
         <div className="flex flex-wrap gap-1">
-          <button type="button" className={secondary} onClick={() => setMode(mode === 'edit' ? null : 'edit')}>
+          <Button type="button" variant="secondary" onClick={() => setMode(mode === 'edit' ? null : 'edit')}>
             {cancelled ? 'Notes' : 'Edit / result'}
-          </button>
+          </Button>
           {iv.status === 'scheduled' && (
             <>
-              <button type="button" className={secondary} onClick={() => setMode(mode === 'reschedule' ? null : 'reschedule')}>
+              <Button type="button" variant="secondary" onClick={() => setMode(mode === 'reschedule' ? null : 'reschedule')}>
                 Reschedule
-              </button>
-              <button type="button" className={`${btn} border-red-200 text-red-700 hover:bg-red-50`} onClick={() => setMode(mode === 'cancel' ? null : 'cancel')}>
+              </Button>
+              <Button type="button" variant="secondary" className="!text-danger" onClick={() => setMode(mode === 'cancel' ? null : 'cancel')}>
                 Cancel
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -375,7 +373,7 @@ function InterviewItem({ iv, run }) {
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {!cancelled && (
             <>
-              <label className="text-sm">
+              <label className="min-w-0 text-sm">
                 <span className="font-medium text-slate-700">Result</span>
                 <select value={edit.result} onChange={(e) => setEdit((x) => ({ ...x, result: e.target.value }))} className={input}>
                   {Object.entries(RESULTS).map(([v, l]) => (
@@ -385,64 +383,64 @@ function InterviewItem({ iv, run }) {
                   ))}
                 </select>
               </label>
-              <label className="text-sm">
+              <label className="min-w-0 text-sm">
                 <span className="font-medium text-slate-700">Interviewer</span>
                 <input value={edit.interviewer} onChange={(e) => setEdit((x) => ({ ...x, interviewer: e.target.value }))} maxLength={200} className={input} />
               </label>
-              <label className="text-sm sm:col-span-2">
+              <label className="min-w-0 text-sm sm:col-span-2">
                 <span className="font-medium text-slate-700">Meeting link</span>
                 <input type="url" value={edit.meetingLink} onChange={(e) => setEdit((x) => ({ ...x, meetingLink: e.target.value }))} maxLength={2048} className={input} />
               </label>
             </>
           )}
-          <label className="text-sm sm:col-span-2">
+          <label className="min-w-0 text-sm sm:col-span-2">
             <span className="font-medium text-slate-700">Notes</span>
             <textarea rows={2} value={edit.notes} onChange={(e) => setEdit((x) => ({ ...x, notes: e.target.value }))} maxLength={5000} className={input} />
           </label>
-          <label className="text-sm sm:col-span-2">
+          <label className="min-w-0 text-sm sm:col-span-2">
             <span className="font-medium text-slate-700">Feedback</span>
             <textarea rows={2} value={edit.feedback} onChange={(e) => setEdit((x) => ({ ...x, feedback: e.target.value }))} maxLength={5000} className={input} />
           </label>
-          <div className="flex gap-2 sm:col-span-2">
-            <button
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
+            <Button
               type="button"
-              className={primary}
+
               onClick={() => done(run((a) => a.updateInterview(iv.id, cancelled ? { notes: edit.notes, feedback: edit.feedback } : { ...edit, meetingLink: edit.meetingLink.trim() })))}
             >
               Save
-            </button>
+            </Button>
             {!cancelled && iv.status === 'scheduled' && (
-              <button type="button" className={secondary} onClick={() => done(run((a) => a.updateInterview(iv.id, { completed: true, notes: edit.notes, feedback: edit.feedback })))}>
+              <Button type="button" variant="secondary" onClick={() => done(run((a) => a.updateInterview(iv.id, { completed: true, notes: edit.notes, feedback: edit.feedback })))}>
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Mark as held
-              </button>
+              </Button>
             )}
           </div>
         </div>
       )}
       {mode === 'reschedule' && (
-        <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_2fr_auto] sm:items-end">
-          <label className="text-sm">
+        <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-end">
+          <label className="min-w-0 text-sm">
             <span className="font-medium text-slate-700">New date and time</span>
             <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={input} />
           </label>
-          <label className="text-sm">
+          <label className="min-w-0 text-sm">
             <span className="font-medium text-slate-700">Reason (optional)</span>
             <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className={input} />
           </label>
-          <button type="button" className={primary} onClick={() => done(run((a) => a.rescheduleInterview(iv.id, { scheduledAt: fromLocalInput(when), reason })))}>
+          <Button type="button" onClick={() => done(run((a) => a.rescheduleInterview(iv.id, { scheduledAt: fromLocalInput(when), reason })))}>
             Reschedule
-          </button>
+          </Button>
         </div>
       )}
       {mode === 'cancel' && (
-        <div className="mt-3 grid gap-2 sm:grid-cols-[2fr_auto] sm:items-end">
-          <label className="text-sm">
+        <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <label className="min-w-0 text-sm">
             <span className="font-medium text-slate-700">Reason (optional)</span>
             <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className={input} />
           </label>
-          <button type="button" className={`${btn} border-red-600 bg-red-600 text-white hover:bg-red-700`} onClick={() => done(run((a) => a.cancelInterview(iv.id, { reason })))}>
+          <Button type="button" variant="destructive" onClick={() => done(run((a) => a.cancelInterview(iv.id, { reason })))}>
             <X className="h-4 w-4" aria-hidden="true" /> Cancel interview
-          </button>
+          </Button>
         </div>
       )}
     </li>
@@ -452,15 +450,15 @@ function InterviewItem({ iv, run }) {
 export function InterviewsPanel({ app, run }) {
   const [adding, setAdding] = useState(false);
   return (
-    <section className={card} aria-labelledby="interviews-heading">
+    <Card as="section" className="[overflow-wrap:anywhere]" aria-labelledby="interviews-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="interviews-heading" className="font-semibold text-slate-900">
+        <h2 id="interviews-heading" className="text-section font-semibold text-ink">
           Interviews ({app.interviews.length})
         </h2>
         {!adding && (
-          <button type="button" className={secondary} onClick={() => setAdding(true)}>
+          <Button type="button" variant="secondary" onClick={() => setAdding(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" /> Add round
-          </button>
+          </Button>
         )}
       </div>
       {adding && <InterviewForm onCancel={() => setAdding(false)} onSubmit={async (body) => (await run((a) => a.addInterview(body))) && (setAdding(false), true)} />}
@@ -470,7 +468,7 @@ export function InterviewsPanel({ app, run }) {
           <InterviewItem key={iv.id} iv={iv} run={run} />
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }
 
@@ -480,12 +478,12 @@ export function FollowUpsPanel({ app, run }) {
   const [date, setDate] = useState('');
   const [note, setNote] = useState('');
   return (
-    <section className={card} aria-labelledby="followups-heading">
-      <h2 id="followups-heading" className="font-semibold text-slate-900">
+    <Card as="section" className="[overflow-wrap:anywhere]" aria-labelledby="followups-heading">
+      <h2 id="followups-heading" className="text-section font-semibold text-ink">
         Follow-ups
       </h2>
       <form
-        className="mt-3 grid gap-2 sm:grid-cols-[auto_1fr_auto] sm:items-end"
+        className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end"
         onSubmit={async (e) => {
           e.preventDefault();
           if (!date) return toast.error('Choose a follow-up date.');
@@ -496,17 +494,17 @@ export function FollowUpsPanel({ app, run }) {
           return undefined;
         }}
       >
-        <label className="text-sm">
+        <label className="min-w-0 text-sm">
           <span className="font-medium text-slate-700">Date</span>
           <input type="date" value={date} min={todayLocal()} onChange={(e) => setDate(e.target.value)} className={input} />
         </label>
-        <label className="text-sm">
+        <label className="min-w-0 text-sm">
           <span className="font-medium text-slate-700">Note</span>
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} placeholder="e.g. Email the recruiter" className={input} />
         </label>
-        <button type="submit" className={primary}>
+        <Button type="submit">
           <Plus className="h-4 w-4" aria-hidden="true" /> Add
-        </button>
+        </Button>
       </form>
       {app.followUps.length === 0 ? (
         <p className="mt-3 text-sm text-slate-600">No follow-ups.</p>
@@ -515,7 +513,7 @@ export function FollowUpsPanel({ app, run }) {
           {app.followUps.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <label className="flex min-w-0 items-start gap-2">
-                <input type="checkbox" className="mt-1" checked={f.status === 'completed'} onChange={() => run((a) => a.updateFollowUp(f.id, { status: f.status === 'completed' ? 'pending' : 'completed' }))} aria-label={`Mark follow-up on ${formatDate(f.dueDate)} as ${f.status === 'completed' ? 'pending' : 'done'}`} />
+                <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={f.status === 'completed'} onChange={() => run((a) => a.updateFollowUp(f.id, { status: f.status === 'completed' ? 'pending' : 'completed' }))} aria-label={`Mark follow-up on ${formatDate(f.dueDate)} as ${f.status === 'completed' ? 'pending' : 'done'}`} />
                 <span className={f.status === 'completed' ? 'text-slate-500 line-through' : 'text-slate-800'}>
                   <span className="font-medium">{formatDate(f.dueDate)}</span>
                   {f.note ? ` · ${f.note}` : ''}
@@ -526,14 +524,14 @@ export function FollowUpsPanel({ app, run }) {
                   </span>
                 )}
               </label>
-              <button type="button" className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-700" aria-label={`Delete follow-up on ${formatDate(f.dueDate)}`} onClick={() => run((a) => a.deleteFollowUp(f.id))}>
+              <Button type="button" variant="ghost" className="!text-danger" aria-label={`Delete follow-up on ${formatDate(f.dueDate)}`} onClick={() => run((a) => a.deleteFollowUp(f.id))}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 

@@ -1,5 +1,8 @@
+import Button from '../Button';
+import Card from '../Card';
+import { ErrorState } from '../PageState';
 import { useState } from 'react';
-import { CheckCircle2, Download, FileText, Loader2, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, FileText, XCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import PdfPreview from '../PdfPreview';
 import { fetchTailoredPdf, fetchTailoredPdfDownloadUrl, generateTailoredPdf } from '../../services/tailoredResume.service';
@@ -46,7 +49,7 @@ export default function PdfPanel({ resume, onUpdated }) {
     setFailure(null);
     try {
       onUpdated(await generateTailoredPdf(resume.id));
-      toast.success('PDF generated and validated.');
+      toast.success('PDF generated and validated.', { id: `tailoring-progress-${resume.id}` });
     } catch (err) {
       setFailure(err);
       toast.error(err.message);
@@ -65,36 +68,38 @@ export default function PdfPanel({ resume, onUpdated }) {
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="pdf-heading">
+    <Card as="section" className="space-y-4" aria-labelledby="pdf-heading">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="pdf-heading" className="flex items-center gap-2 font-semibold text-slate-900">
-          <FileText className="h-4 w-4 text-brand-700" aria-hidden="true" /> Tailored PDF
+        <h2 id="pdf-heading" className="flex items-center gap-2 text-section font-semibold text-ink">
+          <FileText className="h-4 w-4 text-brand-700" aria-hidden="true" /> Tailored PDF export
         </h2>
         {resume.status === 'approved' && (
-          <button type="button" onClick={generate} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-900 disabled:opacity-60">
-            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+          <Button onClick={generate} pending={busy} disabled={resume.masterChanged}>
             {busy ? 'Generating and checking…' : 'Generate PDF'}
-          </button>
+          </Button>
         )}
         {resume.status === 'pdf_ready' && (
-          <button type="button" onClick={download} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-            <Download className="h-4 w-4" aria-hidden="true" /> Download
-          </button>
+          <Button onClick={download}>
+            <Download className="size-4" aria-hidden="true" /> Download PDF
+          </Button>
         )}
       </div>
-      {resume.status === 'approved' && !failure && <p className="text-sm text-slate-600">The approved content is rendered with your original template, then checked (pages, overflow, read-back, template, claims) before it becomes available.</p>}
+      {resume.status === 'approved' && !failure && <p className="text-sm text-slate-600">The approved content is rendered with the classic-v1 template, then checked (pages, overflow, read-back, template, claims) before it becomes available.</p>}
       {failure && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-red-800">{failure.message}</p>
+        <ErrorState>
+          <p className="font-semibold">{failure.message}</p>
           <IssueList tone="red" issues={failure.details?.problems ?? []} />
-        </div>
+        </ErrorState>
       )}
       {resume.pdf && (
         <>
-          <PdfValidationSummary validation={resume.pdf.validation} />
-          <PdfPreview version={resume.pdf.fileHash} fetchPdf={(opts) => fetchTailoredPdf(resume.id, opts)} title="Tailored resume preview" />
+          <PdfPreview version={resume.pdf.fileHash} fetchPdf={(opts) => fetchTailoredPdf(resume.id, opts)} title="Tailored resume preview" exportLayout />
+          <details className="rounded-control border border-divider p-3">
+            <summary className="min-h-10 cursor-pointer py-2 text-sm font-semibold">PDF validation results</summary>
+            <PdfValidationSummary validation={resume.pdf.validation} />
+          </details>
         </>
       )}
-    </section>
+    </Card>
   );
 }

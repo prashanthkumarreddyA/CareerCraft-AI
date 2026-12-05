@@ -1,5 +1,5 @@
 import { ChevronRight, Quote, ShieldCheck, Sparkles } from 'lucide-react';
-import { CATEGORY_LABELS, CLASS_META, CLASSIFICATIONS, IMPORTANCE_LABELS } from './classification';
+import { CATEGORY_LABELS, CLASS_META, IMPORTANCE_LABELS } from './classification';
 
 const DECIDED_BY = {
   rules: { label: 'Verified by matching rules', icon: ShieldCheck },
@@ -7,11 +7,11 @@ const DECIDED_BY = {
   'ai+rules': { label: 'AI suggestion confirmed by matching rules', icon: ShieldCheck },
 };
 
-export function EvidenceList({ evidence }) {
+export function EvidenceList({ evidence, title = 'Evidence from your master resume' }) {
   if (!evidence?.length) return null;
   return (
     <div>
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Evidence from your master resume</h4>
+      <h4 className="text-xs font-semibold text-secondary">{title}</h4>
       <ul className="mt-1.5 space-y-1.5">
         {evidence.map((e) => (
           <li key={e.id} className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
@@ -38,6 +38,7 @@ export function ExplanationBody({ item }) {
         </p>
       )}
       <EvidenceList evidence={item.evidence} />
+      <EvidenceList evidence={item.relatedEvidence} title="Evidence for related skills" />
       {item.adjustments?.length > 0 && (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           <p className="font-medium">Adjusted by the matching rules</p>
@@ -65,11 +66,11 @@ function RequirementItem({ item }) {
   const meta = CLASS_META[item.classification];
   return (
     <li id={`req-${encodeURIComponent(item.keyword)}`} className="scroll-mt-24">
-      <details className="group rounded-lg border border-slate-200 bg-white open:shadow-sm">
-        <summary className="flex cursor-pointer select-none list-none items-center gap-3 px-4 py-2.5 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+      <details className="group rounded-lg border border-slate-200 bg-surface">
+        <summary className="flex cursor-pointer select-none list-none items-center gap-3 min-h-11 px-3 py-2 hover:bg-canvas [&::-webkit-details-marker]:hidden">
           <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90" aria-hidden="true" />
           <span className={`h-2 w-2 shrink-0 rounded-full ${meta.dot}`} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{item.keyword}</span>
+          <span className="min-w-0 flex-1 wrap-anywhere font-medium text-slate-900">{item.keyword}</span>
           <span className="hidden text-xs text-slate-500 sm:inline">{CATEGORY_LABELS[item.category] ?? item.category}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${item.importance === 'must_have' ? 'bg-brand-50 text-brand-800' : 'bg-slate-100 text-slate-600'}`}>
             {IMPORTANCE_LABELS[item.importance]}
@@ -90,7 +91,7 @@ export default function RequirementGroups({ requirements }) {
         </h2>
         <p className="text-sm text-slate-600">Open any keyword to see why it was classified that way and the resume evidence behind it.</p>
       </div>
-      {CLASSIFICATIONS.map((c) => {
+      {['MISSING', 'RELATED_EXPERIENCE', 'DIRECT_MATCH', 'EXPERIENCE_SUPPORTED'].map((c) => {
         const items = requirements.filter((r) => r.classification === c);
         const meta = CLASS_META[c];
         return (

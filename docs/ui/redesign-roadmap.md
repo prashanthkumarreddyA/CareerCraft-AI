@@ -1,0 +1,18 @@
+# CareerCraft AI redesign roadmap
+
+Phases A through F are complete and await final release approval. See the [A/B report](phase-ab-implementation-report.md), [Phase C report](phase-c-implementation-report.md), [Phase D report](phase-d-implementation-report.md), [Phase E report](phase-e-implementation-report.md) and the [final QA report](phase-f-final-qa-report.md) for evidence and the deployment verdict. The [audit](ui-ux-audit.md) preserves the original baseline, and the [design system](design-system.md) defines the component contracts.
+
+| Phase | Priority and scope | Acceptance criteria | Complexity |
+|---|---|---|---|
+| A. Global system | P0. Establish semantic Tailwind tokens, typography, spacing and focus. Add shared Button, Field, PageHeader, Card and state patterns. Normalize toasts and native dialog styling. | Existing controls retain submit, disabled, pending and navigation behavior. Light surfaces and status pairs meet specified contrast; controls have consistent dimensions. | Medium |
+| B. Shell and auth | P0. Introduce wide-screen sidebar and compact header; implement keyboard-friendly narrow-screen navigation. Apply shared fields and spacing to login and registration. | Every existing route is reachable by keyboard and at 320/390 px. Sign-out has a name at narrow widths. Guest redirect, session handling and validation behave as before. | Medium |
+| C. Dashboard and master profile | P1. Prioritize career actions and existing activity. Reorganize upload/manual entry, attachment preview, profile read view, backups and editor. | Empty and populated states have a clear next action. File progress/errors, manual save and PDF preview/download work. Editor sections and repeating rows stay readable on mobile. | High |
+| D. Analysis, tailoring and PDF | P1. Use consistent form/history layout, outcome-first ATS summary, review cards and an export panel. | Requirement classifications and evidence stay visible. Decisions, overrides, stale guards, approval, preview and export preserve existing behavior. Mobile reading order follows the workflow. | High |
+| E. Applications and remaining views | P1. Align list and board, form and detail panels, dialogs, not-found and route errors. | Filters, status history, keyboard status changes, edits and exports remain available. Board scroll stays inside its region. Error routes expose recovery actions. | High |
+| F. Responsive, accessibility and visual regression | P0 release gate throughout. Exercise main journeys at desktop and mobile sizes plus loading, error, empty and confirmation states. | Compare approved screenshots against the implementation. Check keyboard and zoom, responsive overflow, visible focus, contrast, dialog focus and toast announcements. Existing UI workflows and frontend build pass. | Medium |
+
+A establishes primitives before broad rollout. B resolves navigation and naming before feature screens depend on the new shell. C–E can land as discrete groups after A/B. F defines checks for each group and closes with a release pass.
+
+Use local synthetic fixtures and the existing Chrome QA harness as the starting point for repeatable visual captures. Keep current routes, backend APIs, auth, data schemas, AI prompts and validation, and PDF layout unchanged. Match exact screenshots only within the same browser, viewport, dataset and font stack. Capture populated and empty variants where they change the layout, and keep timestamp-sensitive values stable in fixtures.
+
+Keep generated screenshots under `docs/ui/screenshots/` for local visual regression testing. Git excludes that directory, including phase subdirectories. Keep the audit, design system, roadmap and implementation reports in version control.

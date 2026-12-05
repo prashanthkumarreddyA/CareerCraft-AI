@@ -1,11 +1,13 @@
+import Card from './Card';
+
 // Read-only view of the extracted master resume, in the original section order.
 
 function Section({ title, children }) {
   return (
-    <section className="border-t border-slate-200 pt-4 first:border-t-0 first:pt-0">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-brand-800">{title}</h3>
-      <div className="mt-2 text-sm text-slate-700">{children}</div>
-    </section>
+    <Card as="section" className="wrap-anywhere">
+      <h3 className="text-section font-semibold text-ink">{title}</h3>
+      <div className="mt-3 text-sm text-secondary">{children}</div>
+    </Card>
   );
 }
 
@@ -90,21 +92,26 @@ const SECTION_RENDERERS = {
   achievements: (r) => <Bullets items={r.achievements} />,
 };
 
+const SECTION_TITLES = {
+  summary: 'Professional summary', technicalSkills: 'Technical skills', experience: 'Work experience',
+  education: 'Education', projects: 'Projects', certifications: 'Certifications', achievements: 'Achievements',
+};
+
 export default function ResumeDetails({ resume }) {
   const info = resume.personalInfo;
   const contact = [info.location, info.phone, info.email, info.linkedin, info.github, ...info.other].filter(Boolean);
   return (
     <div className="space-y-4">
-      <Section title="Header">
+      <Section title="Personal information">
         <p className="text-base font-semibold text-slate-900">{info.fullName}</p>
         {resume.headline && <p className="font-medium">{resume.headline}</p>}
         <p className="mt-1 text-xs text-slate-500">{contact.join(' · ')}</p>
       </Section>
       {resume.sectionOrder.map(({ key, heading }) => {
         const render = SECTION_RENDERERS[key];
-        if (!render) return null;
+        if (!render || !resume[key]?.length) return null;
         return (
-          <Section key={key} title={heading}>
+          <Section key={key} title={SECTION_TITLES[key] ?? heading}>
             {render(resume)}
           </Section>
         );

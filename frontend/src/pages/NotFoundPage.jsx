@@ -1,14 +1,16 @@
 import { Link } from 'react-router';
+import { EmptyState } from '../components/PageState';
 
 export default function NotFoundPage() {
   return (
-    <div className="mx-auto mt-16 max-w-md text-center">
-      <p className="text-sm font-semibold text-brand-700">404</p>
-      <h1 className="mt-2 text-2xl font-semibold text-slate-900">Page not found</h1>
-      <p className="mt-2 text-sm text-slate-600">The page you are looking for does not exist.</p>
-      <Link to="/" className="mt-6 inline-block rounded-lg bg-brand-800 px-4 py-2 text-sm font-medium text-white hover:bg-brand-900">
-        Back to dashboard
-      </Link>
+    <div className="mx-auto mt-8 max-w-md">
+      <EmptyState
+        heading="h1"
+        title="Page not found"
+        action={<Link to="/" className="inline-flex min-h-11 items-center rounded-control px-3 text-sm font-semibold text-primary hover:bg-brand-50 lg:min-h-10">Back to dashboard</Link>}
+      >
+        The page you are looking for does not exist.
+      </EmptyState>
     </div>
   );
 }

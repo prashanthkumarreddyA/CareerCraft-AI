@@ -1,13 +1,15 @@
+import Button from '../components/Button';
+import PageHeader from '../components/PageHeader';
+import { ErrorState, LoadingState } from '../components/PageState';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { AlertCircle, AlertTriangle, ArrowLeft, CheckCheck, Copy, Loader2, Lock, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCheck, Copy, Lock, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ConfirmDialog from '../components/ConfirmDialog';
-import ChangeCard from '../components/tailoring/ChangeCard';
+import ChangeCard, { IssueList } from '../components/tailoring/ChangeCard';
 import OrderChangeCard from '../components/tailoring/OrderChangeCard';
 import PdfPanel from '../components/tailoring/PdfPanel';
 import { BlockedPanel, CoveragePanel, GapsPanel, LayoutPanel } from '../components/tailoring/ReviewPanels';
-import { IssueList } from '../components/tailoring/ChangeCard';
 import {
   acceptAllChanges,
   approveTailoredResume,
@@ -77,7 +79,9 @@ export default function TailoredResumePage() {
       const updated = await acceptAllChanges(resume.id, resume.revision);
       setResume(updated);
       const waiting = updated.changes.filter((c) => c.decision === 'pending').length;
-      toast.success(waiting ? `Suggestions accepted. ${waiting} still need${waiting === 1 ? 's' : ''} your review.` : 'All suggestions accepted. Review the result before approving.');
+      toast.success(waiting ? `Suggestions accepted. ${waiting} still need${waiting === 1 ? 's' : ''} your review.` : 'All suggestions accepted. Review the result before approving.', {
+        id: `tailoring-progress-${resume.id}`,
+      });
     } catch (err) {
       toast.error(err.message);
       if (err.code === 'REVISION_CONFLICT') load();
@@ -89,7 +93,7 @@ export default function TailoredResumePage() {
     setApprovalProblems(null);
     try {
       setResume(await approveTailoredResume(resume.id, resume.revision));
-      toast.success('Content approved. You can now generate the PDF.');
+      toast.success('Content approved. You can now generate the PDF.', { id: `tailoring-progress-${resume.id}` });
     } catch (err) {
       setApprovalProblems(err.details?.problems ?? [{ message: err.message }]);
       toast.error(err.message);
@@ -121,20 +125,9 @@ export default function TailoredResumePage() {
     }
   }
 
-  if (state.status === 'loading') {
-    return (
-      <p className="flex items-center gap-2 text-sm text-slate-500">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading tailored resume…
-      </p>
-    );
-  }
+  if (state.status === 'loading') return <LoadingState label="Loading tailored resume" />;
   if (state.status === 'error') {
-    return (
-      <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <p>{state.error.status === 404 ? 'This tailored resume does not exist or has been deleted.' : state.error.message}</p>
-      </div>
-    );
+    return <ErrorState>{state.error.status === 404 ? 'This tailored resume does not exist or has been deleted.' : state.error.message}</ErrorState>;
   }
 
   const readOnly = resume.status !== 'draft';
@@ -149,31 +142,19 @@ export default function TailoredResumePage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to the job analysis
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Tailored resume · version {resume.versionNumber}
-          </h1>
-          <p className="text-sm text-slate-600">
-            {resume.jobTitle} at {resume.companyName} · created {formatDateTime(resume.createdAt)}
-            {resume.copiedFrom && ` · copied from version ${resume.copiedFrom.versionNumber}`}
-          </p>
-          <span className={`mt-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusClass}`}>
-            {readOnly && <Lock className="h-3 w-3" aria-hidden="true" />}
-            {statusLabel}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {readOnly && (
-            <button type="button" onClick={duplicate} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              <Copy className="h-4 w-4" aria-hidden="true" /> Duplicate to edit
-            </button>
-          )}
-          <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
-            <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={`Tailored resume · version ${resume.versionNumber}`}
+        description={<span className="wrap-anywhere">{resume.jobTitle} at {resume.companyName} · created {formatDateTime(resume.createdAt)}{resume.copiedFrom && ` · copied from version ${resume.copiedFrom.versionNumber}`}</span>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {readOnly && <Button variant="secondary" disabled={resume.masterChanged} onClick={duplicate}><Copy className="size-4" aria-hidden="true" /> Duplicate to edit</Button>}
+            <Button variant="ghost" className="text-danger" onClick={() => setConfirmDelete(true)}><Trash2 className="size-4" aria-hidden="true" /> Delete</Button>
+          </div>
+        }
+      />
+      <p className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusClass}`}>
+        {readOnly && <Lock className="size-3" aria-hidden="true" />}{statusLabel}
+      </p>
 
       {resume.masterChanged && (
         <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -183,37 +164,37 @@ export default function TailoredResumePage() {
       )}
 
       {!readOnly && (
-        <section className="sticky top-2 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-4 shadow-sm backdrop-blur">
+        <section className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-panel border border-divider bg-surface p-4 lg:sticky lg:top-2 lg:z-10">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-slate-900">
               {progress.total - progress.pending} of {progress.total} changes decided
               {progress.overrides > 0 && <span className="text-red-700"> · {progress.overrides} override(s)</span>}
             </p>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-              <div className="h-full bg-brand-700 transition-all" style={{ width: `${progress.total ? ((progress.total - progress.pending) / progress.total) * 100 : 100}%` }} />
+              <div className="h-full bg-primary" style={{ width: `${progress.total ? ((progress.total - progress.pending) / progress.total) * 100 : 100}%` }} />
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             {progress.pending > 0 && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={acceptAll}
                 title="Suggestions that may change the meaning of the original are skipped: review them on their cards."
-                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-600 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
               >
-                <CheckCheck className="h-4 w-4" aria-hidden="true" /> Accept all suggestions (except those needing review)
-              </button>
+                <CheckCheck className="size-4" aria-hidden="true" /> Accept all suggestions
+              </Button>
             )}
-            <button
-              type="button"
+            <Button
               onClick={approve}
-              disabled={approving || progress.pending > 0 || !resume.layout.passed}
+              pending={approving}
+              disabled={resume.masterChanged || progress.pending > 0 || !resume.layout.passed}
               title={progress.pending > 0 ? 'Decide every change first' : undefined}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-900 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {approving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />} Approve content
-            </button>
+              Approve content
+            </Button>
           </div>
+          {progress.pending > 0 && <p className="w-full text-xs text-secondary">Bulk acceptance skips suggestions that need individual review.</p>}
+          {!resume.layout.passed && <p className="w-full text-sm text-danger">Resolve the layout issues before approving this version.</p>}
           {approvalProblems && (
             <div className="w-full">
               <IssueList tone="red" issues={approvalProblems} />
@@ -224,11 +205,16 @@ export default function TailoredResumePage() {
 
       {readOnly && <PdfPanel resume={resume} onUpdated={setResume} />}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <CoveragePanel coverage={resume.coverage} />
-        <GapsPanel gaps={resume.gaps} />
-        <LayoutPanel layout={resume.layout} />
-      </div>
+      <details className="rounded-panel border border-divider bg-surface">
+        <summary className="cursor-pointer rounded-panel p-4 text-sm font-semibold">Coverage, gaps and layout checks</summary>
+        <div className="grid grid-cols-1 gap-3 border-t border-divider p-3 xl:grid-cols-3">
+          <CoveragePanel coverage={resume.coverage} />
+          <GapsPanel gaps={resume.gaps} />
+          <LayoutPanel layout={resume.layout} />
+        </div>
+      </details>
+
+      <BlockedPanel blocked={resume.blocked} />
 
       {resume.changes.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">No changes were proposed: your master resume already fits this job as well as its facts allow.</p>}
 
@@ -262,8 +248,6 @@ export default function TailoredResumePage() {
           </section>
         );
       })}
-
-      <BlockedPanel blocked={resume.blocked} />
 
       <ConfirmDialog
         open={confirmDelete}
