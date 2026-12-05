@@ -9,7 +9,7 @@ This document explains how the pieces fit together. Feature rules are in
 ```mermaid
 flowchart LR
     subgraph Browser
-        UI["React pages"] --> SVC["services/*.service.js"]
+        UI["React pages and ProfileEditor"] --> SVC["services/*.service.js"]
         SVC --> AX["axios instance (services/api.js)"]
     end
     AX -- "HTTPS, Authorization: Bearer JWT" --> MW
@@ -20,7 +20,10 @@ flowchart LR
         SRV --> MODELS["Mongoose models"]
         SRV --> STORE["storage provider (Cloudinary)"]
         SRV --> AIP["AI provider (Gemini)"]
-        SRV --> PDF["PDF extractor + Phase 1 engine"]
+        SRV --> PDF["PDF importer and classic-v1 renderer"]
+        SRV --> PROFILE["Structured master profile and hash"]
+        PROFILE --> MODELS
+        PDF -->|"Fallback import"| AIP
         ROUTES -.-> ERR["notFound + errorHandler"]
     end
     MODELS --> DB[("MongoDB")]
@@ -157,43 +160,41 @@ sequenceDiagram
     B->>B: remove localStorage session
 ```
 
-## 6. Resume upload and extraction flow
+## 6. Resume import, manual editing and persistence
 
 ```mermaid
-sequenceDiagram
-    participant B as Browser
-    participant M as multer (memory, 5 MB, 1 file)
-    participant S as master-resume.service
-    participant X as pdf-extraction.service (pdf.js)
-    participant T as template-check.service
-    participant C as Cloudinary
-    participant D as MongoDB
-    B->>M: POST /resumes/upload (multipart field "resume")
-    M->>S: file buffer
-    S->>S: %PDF magic bytes within first 1024 bytes?
-    S->>X: extractResumeFromPdf(buffer)
-    X-->>S: lines + runs + fonts + structuredResumeData
-    S->>S: zod structuredResumeSchema (strict)
-    S->>T: checkTemplateCompatibility
-    S->>C: upload raw/authenticated, random UUID name
-    S->>D: MasterResume.create (unique per user)
-    alt DB write fails
-        S->>C: delete uploaded file (compensation)
-    end
-    S-->>B: 201 masterResume (no storage id)
+flowchart TD
+    A["Authenticated browser"] --> U["POST upload or PUT master with PDF"]
+    A --> E["PUT master/profile with structured JSON"]
+    U --> V["Check file size, MIME and PDF header"]
+    V --> D["pdf.js deterministic extraction"]
+    D -->|"Valid schema and recognised sections"| S["Structured profile"]
+    D -->|"Unsupported layout, invalid schema or unknown sections"| F{"Gemini configured?"}
+    D -->|"Invalid, encrypted or no text"| X["422 extraction error"]
+    F -->|Yes| R["Read raw text with pdf.js and parse with Gemini"]
+    F -->|No| X
+    R --> Q1["Verify normalized phrases and local entry evidence"]
+    Q1 -->|Supported| S
+    Q1 -->|Unverified| X
+    S --> C["Check input template compatibility and upload private PDF"]
+    C --> M["Create or replace master record and compute profile hash"]
+    E --> Z["Validate full profile and compute hash"]
+    Z --> M2["Create manual profile or update existing structured content"]
+    M --> DB[("MongoDB MasterResume")]
+    M2 --> DB
+    DB --> H["Compare current profileHash or legacy fileHash with snapshot hash"]
+    H -->|"Missing profile or different hash"| Q["Mark stale and submit a fresh job analysis"]
 ```
 
-Replacement (`PUT /resumes/master`) uploads the new file first, then atomically swaps the record
-(conditional on the previous file id, so two concurrent replaces cannot both win) and moves the old
-file into `backups` instead of deleting it.
+The PDF path stores original bytes in Cloudinary and compensates on database write failure. A replacement checks the preceding Cloudinary ID and appends the prior PDF to backups when present. A manual save reuses any current PDF and writes MongoDB only. See the [API contracts](05-backend-api-reference.md#master-resume) and [import rules](03-phase-wise-features.md#master-resume).
 
 ## 7. AI job description analysis flow
 
 ```mermaid
 flowchart TD
     A["POST /job-analysis {companyName, jobTitle, jobDescription}"] --> B["zod: lengths, ≥ 12 words, cleaned text"]
-    B --> C["Load master resume (must exist)"]
-    C --> D["buildResumeEvidence: numbered lines, no contact details, redacted"]
+    B --> C["Load structured master profile and effective hash"]
+    C --> D["buildResumeEvidence: numbered evidence including certifications, with redaction"]
     D --> E["Gemini: one structured-JSON call (analysis-prompt.js)"]
     E --> F["zod validation of the answer"]
     F --> G["consolidateRequirements: keyword must appear in JD, resolve to taxonomy, merge duplicates"]
@@ -207,7 +208,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["POST /job-analysis/:id/tailored-resumes"] --> B{"analysis made from current master?"}
+    A["POST /job-analysis/:id/tailored-resumes"] --> B{"snapshot hash matches current profile hash?"}
     B -- no --> X["409 ANALYSIS_STALE"]
     B -- yes --> C["buildFactSheet: evidence + supported keywords + gaps"]
     C --> D["Gemini: summary + bullet rewrites (structured JSON)"]
@@ -218,8 +219,8 @@ flowchart TD
     C --> H["rules: skills order + bullet order"] --> G
     G --> I["user: accept / reject / edit (+ confirmations)"]
     I --> J["approve: validateDocument → freeze finalContent + SHA-256 hash"]
-    J --> K["POST /pdf: re-validate, render with Phase 1 engine"]
-    K --> L["read PDF back, compare with approved content and master template"]
+    J --> K["POST /pdf: re-validate, render classic-v1"]
+    K --> L["read PDF back, compare with approved content and rendered base profile"]
     L -- pass --> M["upload private to Cloudinary, status pdf_ready"]
     L -- fail --> N["422 PDF_VALIDATION_FAILED (nothing stored)"]
 ```
@@ -247,18 +248,17 @@ local development MongoDB is a standalone server, where transactions are not ava
 
 ```mermaid
 flowchart LR
-    J["structured resume JSON"] --> BP["buildParagraphs (template order + styles)"]
-    BP --> L["layoutResume (Word-like line breaking, keep-with-next, widow/orphan control)"]
-    F["Carlito Latin TTFs"] --> L
-    L --> R["renderResumePdf (pdf-lib, fonts embedded, no subsetting)"]
-    R --> P["PDF bytes"]
-    P --> X["pdf.js re-extraction for validation"]
+    J["Approved profile snapshot"] --> T["OUTPUT_TEMPLATES: classic-v1"]
+    T --> B["Build paragraphs, adding certification heading and bullets where present"]
+    B --> L["Frozen layout engine and Carlito fonts"]
+    L --> R["pdf-lib renders PDF"]
+    R --> X["pdf.js re-extraction"]
+    X --> V["Compare profile content, template, page count and rendered base profile"]
+    V -->|Pass| S[("Private Cloudinary asset")]
+    V -->|Fail| F["422 PDF validation failure"]
 ```
 
-- The engine lives in `research/phase1/resume-template.mjs`; `backend/pdf/resume-template.mjs` is a
-  **byte-identical copy** (a test compares the two files).
-- `backend/services/tailoring/resume-renderer.js` only feeds data into the engine and reads its layout
-  output (`layoutCheck` for page count, overflow and per-paragraph line counts).
+The [renderer wrapper](../backend/services/tailoring/resume-renderer.js) uses the only registered output template, `classic-v1`. Its output is independent of the uploaded document's design. The wrapper delegates ordinary rendering to the frozen engine, adds certification paragraphs when needed, and sets Creator and Producer to CareerCraft AI. Output validation follows the visible sections and preserves strict read-back and style checks. The [backend engine](../backend/pdf/resume-template.mjs) must stay byte-identical to the [Phase 1 engine](../research/phase1/resume-template.mjs), as asserted by [tailored-pdf.test.js](../backend/tests/tailored-pdf.test.js).
 
 ## 11. Cloudinary integration
 

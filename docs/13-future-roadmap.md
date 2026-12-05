@@ -29,8 +29,8 @@ The project was planned in 8 phases. Phase 8's scope is not defined in the repos
 
 - Email or in-app reminders for follow-ups and interviews (currently none are sent).
 - DOCX export (mentioned as optional in the Phase 1 report).
-- Additional resume templates (only `classic-v1` can be regenerated today).
-- Editing the master resume content in the app (today it changes only by uploading a new PDF).
+- Additional resume templates (the output registry currently includes only `classic-v1`).
+- Improve import accuracy for complex PDF layouts and assess OCR separately. Review [open profile QA items](qa/universal-profile-test-plan.md).
 - Saving job-description drafts in the browser.
 
 ## Engineering

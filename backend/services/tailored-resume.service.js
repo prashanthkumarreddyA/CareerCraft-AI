@@ -284,6 +284,15 @@ export function validateDocument(doc, content) {
   const facts = factsFor(doc);
   const problems = [];
   const claims = [];
+  if (!content.personalInfo.fullName.trim()) {
+    problems.push({ code: 'PROFILE_NAME_REQUIRED', message: 'Add a full name to your master profile and create a fresh tailored version.' });
+  }
+  const visibleKeys = new Set(content.sectionOrder.map(({ key }) => key));
+  const missingSections = ['summary', 'technicalSkills', 'experience', 'projects', 'education', 'certifications', 'achievements']
+    .filter((key) => content[key]?.length && !visibleKeys.has(key));
+  if (missingSections.length) {
+    problems.push({ code: 'PROFILE_SECTIONS_MISSING', message: `Open the master profile editor and save the profile before creating a fresh tailored version. The section order omits: ${missingSections.join(', ')}.` });
+  }
   for (const change of doc.changes) {
     if (change.decision === 'pending') problems.push({ code: 'DECISIONS_PENDING', message: `“${change.changeId}” has no decision yet.` });
     if (!['accepted', 'edited'].includes(change.decision)) continue;

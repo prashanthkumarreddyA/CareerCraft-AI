@@ -8,8 +8,8 @@ emails, DOCX, CI), say it is planned or out of scope.
 > "CareerCraft AI is a MERN-style application that tailors one master resume to a specific job
 > description without fabricating anything, and then tracks the application.
 >
-> The user uploads their resume PDF once. I extract it with pdf.js into structured JSON and store the
-> original privately in Cloudinary. When they paste a job description, Gemini extracts the
+> The user can create a profile manually or import a PDF using pdf.js with a Gemini fallback.
+> The user can edit the structured profile, and any attached original stays private in Cloudinary. When they paste a job description, Gemini extracts the
 > requirements in one structured-JSON call, but the classification and the match score are decided
 > by JavaScript rules against numbered evidence from the resume – a technology only counts if the
 > resume names it, so Express.js never becomes NestJS.
@@ -23,12 +23,12 @@ emails, DOCX, CI), say it is planned or out of scope.
 >
 > Phase 6 adds an application tracker with a controlled status pipeline, Kanban board, interviews,
 > follow-ups, analytics and CSV export. It's React on Netlify, Express on Render, MongoDB Atlas,
-> Cloudinary and Gemini, with 210 backend tests."
+> Cloudinary and Gemini. The backend test suite includes regression checks for the PDF engine and the profile flow."
 
 ## Problem statement
 
 Tailoring resumes by hand is slow and breaks formatting; generic AI writers invent skills and metrics.
-The goal: keep the original layout and make every statement traceable to the master resume.
+The goal is to produce consistent classic-v1 PDFs and trace tailored claims to the saved master profile.
 
 ## Architecture in one picture
 
@@ -61,7 +61,7 @@ Cloudinary (private files), Gemini (structured JSON). Diagrams: [02-system-archi
 | One structured AI call per analysis | lower cost/latency, consistent answer |
 | Score computed in JavaScript with fixed weights | transparent, reproducible, not an "ATS score" |
 | Concrete technologies: named or missing | related ≠ experienced; avoids inflated matches |
-| Master resume immutable; tailored versions store a snapshot | history stays valid; no accidental overwrite |
+| Master profile editable; tailored versions store a snapshot and source hash | history stays valid; no accidental overwrite |
 | Freeze approved content with a SHA-256 hash | the PDF provably matches what was approved |
 | Private raw Cloudinary assets + signed URLs | resumes are personal data |
 | JWT in Authorization header, tokenVersion revocation | frontend and API on different sites; logout must invalidate tokens |

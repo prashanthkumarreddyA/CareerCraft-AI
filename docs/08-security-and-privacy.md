@@ -57,7 +57,7 @@ client IP is used. See the table in [05](05-backend-api-reference.md#conventions
 - multer **memory storage** only (nothing written to disk), 1 file, field `resume`, ≤ 5 MB, limited
   fields/parts.
 - MIME allow-list plus the `%PDF` signature in the first 1024 bytes.
-- Parsed by pdf.js; encrypted/scanned/unsupported PDFs are rejected with typed errors.
+- Parsed by pdf.js. Invalid, encrypted and image-only documents return typed extraction errors. Unsupported text layouts can trigger Gemini parsing.
 - File names are sanitised and never used in storage paths.
 
 ## Cloudinary private storage and signed URLs
@@ -115,3 +115,7 @@ from deletion to keep application history intact.
 | Secrets | the user noted a credential rotation and hook improvements as a pending "final security cleanup" task | rotate Cloudinary credentials; keep `.env.example` free of real values |
 | Audit | no audit log of logins or deletions | add security event logging (without personal data) |
 | Dependency scanning | none configured | `npm audit` / Dependabot in CI |
+
+## Profile data and AI import
+
+Manual saves require a valid JWT and accept structured JSON scoped to the signed-in user. During fallback parsing, raw PDF text (up to 30,000 characters) can include contact information and goes to the configured Gemini service. The parser instructs Gemini to use source facts and treat instructions in the PDF as untrusted text. The fallback also checks normalized source phrases and local entry evidence before saving. Instructions matching recognized patterns cannot supply evidence. This reduces silent fabrication, and remains subject to source ambiguity and unrecognized instructions. [Import service](../backend/services/master-resume.service.js) · [Parser](../backend/services/resume-parser.service.js)

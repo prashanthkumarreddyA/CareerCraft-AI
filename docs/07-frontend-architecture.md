@@ -109,10 +109,15 @@ then retries every 3 s with 15 s timeouts for up to 90 s. Status: `checking`, `w
 
 ## Feature UIs
 
-### Master resume (`MasterResumePage`, `FileDropzone`, `UploadProgress`, `PdfPreview`, `ResumeDetails`)
-Drag-and-drop upload with progress; template compatibility status; PDF preview through an
-authenticated fetch → `blob:` URL in an `<iframe>`; extracted content view; download via signed URL;
-replace; delete with confirmation; list of previous versions (backups) with download.
+### Master resume and profile editor
+
+After sign-in, open `/master-resume` and choose PDF import or manual entry. A successful import already creates the profile. Open **Edit / Add details** to review and correct it, then save. The page shows structured details and certifications. Attached PDFs enable preview, download and backup controls. A replacement imports a fresh structured profile and archives the previous PDF if one exists.
+
+[ProfileEditor](../frontend/src/components/ProfileEditor.jsx) uses local React state initialized from the stored profile or empty defaults. Editable fields include name, location, phone, email, LinkedIn, GitHub, headline, summary, skill groups and items, employer/role/location/dates and bullets, project name/technologies/bullets, education institution/degree/location/score/dates, certification name/issuer/date/credential ID and achievements. Existing custom contact entries in `personalInfo.other` are carried forward. Section headings and order are preserved for populated sections, and new sections are appended with defaults.
+
+The editor requires a trimmed full name, splits comma-separated skills and technologies and line-separated bullets and achievements, and filters rows without their primary name or skill items. Server validation enforces the full API contract. Save progress disables the save action and failures appear in the form. [The hook](../frontend/src/hooks/useMasterResume.js) calls [the API service](../frontend/src/services/masterResume.service.js) and replaces local resume state after success. [The page](../frontend/src/pages/MasterResumePage.jsx) handles loading, retry, upload progress and error details, the save toast and confirmation before deleting.
+
+Continue to Job Analysis to submit the job description and review the ATS-style match score, evidence and missing skills. Start a tailored version from a current analysis, review proposed edits, approve the version, export its PDF and link the analysis or approved version to an application.
 
 ### Job analysis (`JobAnalysisPage`, `JobAnalysisDetailPage`, `components/job-analysis/*`)
 Form with elapsed-time indicator during the AI call; history list; detail page with `MatchScoreCard`

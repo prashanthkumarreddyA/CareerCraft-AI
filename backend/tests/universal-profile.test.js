@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
 import { createFakeAi } from './helpers/fakeAi.js';
 import { sampleResume } from './helpers/fixtures.js';
 import { parseResumeWithAi } from '../services/resume-parser.service.js';
@@ -56,7 +57,17 @@ test('parseResumeWithAi normalizes arbitrary-layout text including certification
     achievements: ['Won internal hackathon 2023'],
   });
 
-  const parsed = await parseResumeWithAi('Jordan Lee\nBackend Engineer\n...', ai);
+  const parsed = await parseResumeWithAi([
+    'Jordan Lee | Austin, TX | +1-555-0100 | jordan@example.com | linkedin.com/in/jordanlee | github.com/jordanlee',
+    'Backend Engineer',
+    'Backend Engineer with 4 years building Node.js microservices.',
+    'JavaScript, TypeScript',
+    'Acme Corp | Austin, TX | Software Engineer | Jan 2022 - Present',
+    'Built REST APIs serving 50k requests per day.',
+    'UT Austin | Austin, TX | B.S. Computer Science | 3.8 GPA | 2018 - 2022',
+    'AWS Certified Solutions Architect | Amazon Web Services | 2024 | AWS-123',
+    'Won internal hackathon 2023',
+  ].join('\n'), ai);
   assert.equal(structuredResumeSchema.safeParse(parsed).success, true);
   assert.equal(parsed.certifications.length, 1);
   assert.equal(parsed.certifications[0].name, 'AWS Certified Solutions Architect');
@@ -93,4 +104,21 @@ test('renderPdf and extractResumeFromPdf round-trip certifications cleanly in cl
   const { bytes } = await renderPdf(withCerts);
   const extracted = await extractResumeFromPdf(bytes);
   assert.deepEqual(extracted.structuredResumeData.certifications, withCerts.certifications);
+});
+
+test('multiple certifications with wrapped names and credential IDs survive PDF read-back', async () => {
+  const profile = structuredClone(sampleResume);
+  profile.certifications = [
+    { name: 'Advanced '.repeat(14) + 'Design [Level 2]', issuer: 'Example \\ Institute', date: 'April (2026)', credentialId: 'ID' + 'X'.repeat(250) },
+    { name: 'Renewal (2027)', issuer: '', date: '', credentialId: 'PROG [2027]' },
+  ];
+  profile.sectionOrder.push({ key: 'certifications', heading: 'CERTIFICATIONS' });
+  const { bytes } = await renderPdf(profile);
+  const extracted = await extractResumeFromPdf(bytes);
+  assert.deepEqual(extracted.structuredResumeData.certifications, profile.certifications);
+  for (const pdfBytes of [bytes, (await renderPdf(sampleResume)).bytes]) {
+    const pdf = await PDFDocument.load(pdfBytes, { updateMetadata: false });
+    assert.equal(pdf.getCreator(), 'CareerCraft AI');
+    assert.equal(pdf.getProducer(), 'CareerCraft AI');
+  }
 });

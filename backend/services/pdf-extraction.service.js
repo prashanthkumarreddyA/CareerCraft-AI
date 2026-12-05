@@ -1,3 +1,4 @@
+import { parseCertificationLine } from './certification-pdf-format.js';
 // Resume PDF extraction, moved from research/phase1/extract.mjs (the validated Phase 1
 // extractor). The parsing logic below is unchanged; only the CLI file I/O was replaced by
 // extractResumeFromPdf(buffer), and errors became typed with content-free messages so resume
@@ -276,14 +277,9 @@ function parseResume(paragraphs) {
       });
     } else if (key === 'achievements') resume.achievements = s.paragraphs.map((p) => stripBullet(p.text));
     else if (key === 'certifications') {
-      resume.certifications = s.paragraphs.map((p) => {
-        const line = stripBullet(p.text);
-        const dateMatch = /\(([^)]+)\)\s*$/.exec(line);
-        const date = dateMatch ? dateMatch[1].trim() : '';
-        const withoutDate = dateMatch ? line.slice(0, dateMatch.index).trim() : line;
-        const [name, ...issuerParts] = withoutDate.split(/\s+[—–-]\s+/);
-        return { name: name.trim(), issuer: issuerParts.join(' — ').trim(), date, credentialId: '' };
-      });
+      resume.certifications = s.paragraphs.map((p) =>
+        parseCertificationLine(stripBullet(p.text), [stripBullet(p.lines[0].text), ...p.lines.slice(1).map((line) => line.text)]),
+      );
     } else resume[key] = parseEntries(s.paragraphs, key);
   }
   return { resume, sectionOrder, unknownSections };
@@ -379,6 +375,7 @@ export async function extractRawPdfText(buffer) {
 
       let currentLine = '';
       let prevY = null;
+      let prevEnd = null;
       const lines = [];
       for (const item of content.items) {
         if (item.fontName) {
@@ -389,7 +386,7 @@ export async function extractRawPdfText(buffer) {
             fontSet.add(item.fontName);
           }
         }
-        const [a, b, , , , y] = item.transform;
+        const [a, b, , , x, y] = item.transform;
         const size = Math.round(Math.hypot(a, b) * 100) / 100;
         if (item.str?.trim() && size > 0) sizeSet.add(size);
 
@@ -397,13 +394,18 @@ export async function extractRawPdfText(buffer) {
           lines.push(currentLine.replace(/\s+/g, ' ').trim());
           currentLine = '';
         }
+        // PDF.js can return separate table cells or columns at the same baseline
+        // without a whitespace item between them.
+        if (currentLine && prevEnd !== null && item.str?.trim() && Math.abs(x - prevEnd) > 2) currentLine += ' ';
         currentLine += item.str ?? '';
         if (item.hasEOL && currentLine.trim()) {
           lines.push(currentLine.replace(/\s+/g, ' ').trim());
           currentLine = '';
           prevY = null;
+          prevEnd = null;
         } else if (item.str) {
           prevY = y;
+          prevEnd = x + item.width;
         }
       }
       if (currentLine.trim()) lines.push(currentLine.replace(/\s+/g, ' ').trim());

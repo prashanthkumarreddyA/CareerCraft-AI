@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import * as pdfLib from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import { formatCertificationLine } from '../certification-pdf-format.js';
 // Byte-identical copy of research/phase1/resume-template.mjs (see tests/tailored-pdf.test.js).
 // It is used as-is: this module only feeds it data and reads its layout output.
 import { buildParagraphs, layoutResume, renderResumePdf, RESUME_TEMPLATE } from '../../pdf/resume-template.mjs';
@@ -60,11 +61,6 @@ export function allResumeText(resume) {
 }
 
 const paragraphText = (para) => para.runs.map((r) => r.text).join('');
-
-function formatCertificationLine(cert) {
-  const base = [cert.name, cert.issuer].filter(Boolean).join(' — ');
-  return cert.date ? `${base} (${cert.date})` : base;
-}
 
 /**
  * Builds paragraphs using the Phase 1 engine, adding support for `certifications`
@@ -138,7 +134,10 @@ export async function renderPdf(resume, { title, templateId = 'classic-v1' } = {
   const hasCerts = (resume.certifications?.length ?? 0) > 0 && resume.sectionOrder.some((s) => s.key === 'certifications');
   if (!hasCerts) {
     const result = await renderResumePdf(resume, { pdfLib, fontkit, fontBytes: bytes, template, metadata: title ? { title } : {} });
-    return { bytes: Buffer.from(result.bytes), report: result.report };
+    const doc = await pdfLib.PDFDocument.load(result.bytes, { updateMetadata: false });
+    doc.setCreator('CareerCraft AI');
+    doc.setProducer('CareerCraft AI');
+    return { bytes: Buffer.from(await doc.save()), report: result.report };
   }
 
   const { PDFDocument, rgb } = pdfLib;
@@ -185,7 +184,7 @@ export async function renderPdf(resume, { title, templateId = 'classic-v1' } = {
   doc.setTitle(title ?? `${resume.personalInfo.fullName} – Resume`);
   doc.setAuthor(resume.personalInfo.fullName);
   doc.setCreator('CareerCraft AI');
-  doc.setProducer('CareerCraft AI (pdf-lib)');
+  doc.setProducer('CareerCraft AI');
 
   const last = layout.pages[layout.pages.length - 1].lines.at(-1);
   const usable = H - template.margin.top - template.margin.bottom;

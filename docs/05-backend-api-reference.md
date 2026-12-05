@@ -66,14 +66,16 @@ Revokes all tokens of the user. 200 `{ "loggedOut": true }`.
 
 ---
 
-## Master resume (`routes/resume.routes.js` → `masterResume.controller.js` → `master-resume.service.js` → `MasterResume`)
+## Master resume
+
+[Routes](../backend/routes/resume.routes.js) · [Controller](../backend/controllers/masterResume.controller.js) · [Service](../backend/services/master-resume.service.js) · [Model](../backend/models/MasterResume.js)
 
 ### `POST /api/resumes/upload` 🔒 (upload limiter)
 `multipart/form-data`, one file in field **`resume`**, PDF, ≤ `MAX_UPLOAD_SIZE_MB` (5 MB).
 
 201 `{ "masterResume": MasterResume }` where `MasterResume` is:
 ```json
-{ "id": "…", "originalFileName": "resume.pdf", "fileFormat": "pdf", "fileSize": 85123,
+{ "id": "…", "source": "pdf_upload", "hasPdf": true, "profileHash": "<sha256>", "originalFileName": "resume.pdf", "fileFormat": "pdf", "fileSize": 85123,
   "fileHash": "<sha256>", "pageCount": 2, "templateId": "classic-v1",
   "templateCompatibility": { "compatible": true, "issues": [] }, "extractorVersion": "phase1-v1",
   "uploadedAt": "…", "updatedAt": "…", "structuredResumeData": { "…": "see 03" },
@@ -83,25 +85,72 @@ Revokes all tokens of the user. 200 `{ "loggedOut": true }`.
 ```
 Errors: 400 `FILE_REQUIRED`, `UNEXPECTED_FILE_FIELD`, `TOO_MANY_FILES`; 413 `FILE_TOO_LARGE`;
 415 `UNSUPPORTED_FILE_TYPE`; 422 `INVALID_PDF`, `PDF_ENCRYPTED`, `NO_TEXT`, `UNSUPPORTED_LAYOUT`,
-`EXTRACTION_INVALID`; 409 `MASTER_RESUME_EXISTS`; 502 `STORAGE_ERROR`; 503 `STORAGE_NOT_CONFIGURED`.
+`EXTRACTION_INVALID` (insufficient or invalid resume content), `EXTRACTION_UNVERIFIED` (field paths lack source support); provider failures on AI import (see [AI errors](06-ai-architecture.md#errors)); 409 `MASTER_RESUME_EXISTS`; 502 `STORAGE_ERROR`; 503 `STORAGE_NOT_CONFIGURED`.
 
 ### `GET /api/resumes/master` 🔒
 Query `include=lines` adds `extractedContent.lines` (every line with runs and coordinates).
 200 `{ "masterResume": MasterResume }`; 404 `MASTER_RESUME_NOT_FOUND`.
 
 ### `PUT /api/resumes/master` 🔒 (upload limiter)
-Same multipart format as upload. Replaces file and content; previous PDF appended to `backups`.
+Same multipart format as upload. Replaces structured content and sets `source: "pdf_upload"`. The previous PDF is appended to `backups` when present. This also attaches a first PDF to an existing manual profile.
 Errors as upload, plus 404 `MASTER_RESUME_NOT_FOUND`, 409 `CONCURRENT_UPDATE`.
+
+Malformed AI responses return HTTP 502 `AI_INVALID_RESPONSE`. A rejected import or replacement leaves the original profile and backups intact.
+
+### Save master profile
+
+`PUT /api/resumes/master/profile` 🔒
+
+Requires `Authorization: Bearer <JWT>` and `Content-Type: application/json`. The full structured profile is the request body. The route determines the owner from the authenticated session. Saves replace all structured data and leave any attached file, raw extraction and backups in place.
+
+```json
+{
+  "personalInfo": {
+    "fullName": "Jordan Lee", "location": "", "phone": "", "email": "",
+    "linkedin": "", "github": "", "other": []
+  },
+  "headline": "Backend Engineer",
+  "summary": "",
+  "technicalSkills": [{"category": "Languages", "items": ["JavaScript"]}],
+  "experience": [],
+  "projects": [],
+  "education": [],
+  "certifications": [{"name": "Example Certification", "issuer": "", "date": "", "credentialId": ""}],
+  "achievements": [],
+  "sectionOrder": [
+    {"key": "technicalSkills", "heading": "TECHNICAL SKILLS"},
+    {"key": "certifications", "heading": "CERTIFICATIONS"}
+  ]
+}
+```
+
+[Schema](../backend/validators/resume.schema.js) objects are strict and reject extra keys. All fields in the table are required except `certifications` and its three defaulted fields. Short strings allow up to 300 characters. Summary and bullets or achievements allow up to 5,000 characters each. Fields marked **nonempty** have a one-character minimum. Dates, contact details, and URLs use string validation.
+
+| Field | Shape and limits |
+|---|---|
+| `personalInfo` | Short strings `fullName` (**nonempty**), `location`, `phone`, `email`, `linkedin`, `github`; `other` has up to 10 short strings |
+| `headline`, `summary` | Short string and summary string respectively |
+| `technicalSkills` | Up to 30 objects with nonempty short `category` and 1–60 nonempty short `items` |
+| `experience` | Up to 30 objects with short `company` (**nonempty**), `location`, `title`, `startDate`, `endDate`; up to 40 nonempty `bullets` |
+| `projects` | Up to 30 objects with nonempty short `name`, up to 40 nonempty short `technologies` and up to 40 nonempty `bullets` |
+| `education` | Up to 20 objects with short `institution` (**nonempty**), `location`, `degree`, `score`, `startDate`, `endDate` |
+| `certifications` | Optional array of up to 30 objects. Short `name` is nonempty. Short `issuer`, `date`, `credentialId` default to empty strings |
+| `achievements` | Up to 30 nonempty strings |
+| `sectionOrder` | One or more `{key, heading}` objects, with a nonempty short heading and unique keys drawn from `summary`, `technicalSkills`, `experience`, `projects`, `education`, `certifications`, `achievements` |
+
+Creation and updates both return HTTP 200 with `{"success":true,"data":{"masterResume":{…}}}` in the upload response shape above. `source` is `manual` when no PDF exists and `pdf_and_manual` otherwise. `hasPdf` is a boolean. On a new manual profile, `originalFileName`, `fileFormat`, `fileSize`, `fileHash`, `pageCount`, `uploadedAt` and `extractedContent` are null. `templateId` starts at `classic-v1`, compatibility is true with empty issues, `extractorVersion` is `manual-v1`, and `backups` is empty. The response includes the saved `structuredResumeData` and its `profileHash`.
+
+Errors use `{"success":false,"error":{"code":"…","message":"…","details":[…]}}` with optional details. Common cases are 400 `VALIDATION_ERROR` (field paths/messages) or `INVALID_JSON`, 401 `INVALID_TOKEN` or `AUTH_REQUIRED` for invalid or missing authentication, 409 `DUPLICATE` on a concurrent first save, 413 `PAYLOAD_TOO_LARGE`, and 503 `DATABASE_UNAVAILABLE`. The global rate limiter and [standard errors](#conventions) also apply.
 
 ### `DELETE /api/resumes/master` 🔒
 Deletes backups, file and record. 200 `{ "deleted": true }`.
 
 ### `GET /api/resumes/master/file` 🔒
 Streams the PDF (`application/pdf`, `inline`, `Cache-Control: private, no-store`) after a SHA-256
-check. Errors: 404 `MASTER_RESUME_NOT_FOUND`, `FILE_MISSING`; 502 `FILE_INTEGRITY_ERROR`, `STORAGE_ERROR`.
+check. Errors: 404 `MASTER_RESUME_NOT_FOUND`, `MASTER_PDF_NOT_FOUND`; 502 `FILE_INTEGRITY_ERROR`, `STORAGE_ERROR`.
 
 ### `GET /api/resumes/master/download-url` 🔒
-200 `{ "url": "<signed Cloudinary URL>", "expiresAt": "…" }` (valid `SIGNED_URL_TTL_SECONDS`).
+200 `{ "url": "<signed Cloudinary URL>", "expiresAt": "…" }` (valid `SIGNED_URL_TTL_SECONDS`). A manual-only profile returns 404 `MASTER_PDF_NOT_FOUND`.
 
 ### `GET /api/resumes/master/backups/:backupId/file` 🔒 · `GET …/download-url` 🔒
 Same as the two endpoints above, for a previous PDF. 404 `BACKUP_NOT_FOUND`.

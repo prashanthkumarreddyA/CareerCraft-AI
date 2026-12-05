@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { ApiError as GenAiApiError } from '@google/genai';
+import { logger } from '../utils/logger.js';
 import { createGeminiProvider, classifyGeminiError } from '../services/ai/gemini.provider.js';
 
 const schema = z.object({ languages: z.array(z.string()) });
@@ -186,26 +187,13 @@ test('error classification covers network errors and server errors', () => {
   assert.equal(classifyGeminiError(apiErr(400, 'Invalid schema')).kind, 'REQUEST_REJECTED');
 });
 
-test('logs never contain the prompt, the answer or the API key', async () => {
+test('logs never contain the prompt, the answer or the API key', async (t) => {
   const written = [];
-  const capture = (stream) => {
-    const original = stream.write.bind(stream);
-    stream.write = (chunk) => {
-      written.push(String(chunk)); // captured, not printed
-      return true;
-    };
-    return () => (stream.write = original);
-  };
-  const restoreOut = capture(process.stdout);
-  const restoreErr = capture(process.stderr);
-  try {
-    const client = fakeClient([apiErr(503), ok('{"languages": [broken'), ok('{"languages":["ANSWER-CANARY"]}')]);
-    await provider(client, { apiKey: 'KEY-CANARY-456' }).generateJson(request);
-  } finally {
-    restoreOut();
-    restoreErr();
-  }
-  const log = written.join('');
+  const capture = (...args) => written.push(args);
+  for (const level of ['info', 'warn', 'error', 'debug']) t.mock.method(logger, level, capture);
+  const client = fakeClient([apiErr(503), ok('{"languages": [broken'), ok('{"languages":["ANSWER-CANARY"]}')]);
+  await provider(client, { apiKey: 'KEY-CANARY-456' }).generateJson(request);
+  const log = JSON.stringify(written);
   assert.ok(log.includes('AI request attempt failed')); // something was logged
   for (const canary of ['PROMPT-CANARY-123', 'ANSWER-CANARY', 'KEY-CANARY-456', 'We need Go']) assert.equal(log.includes(canary), false, canary);
 });

@@ -5,7 +5,7 @@
 - **Node.js 20.19+ or 22.12+** (Vite 8 requirement; both `package.json` files declare `>=20.19.0`; tested with 22).
 - npm 10+, Git.
 - **MongoDB**: a local server on `127.0.0.1:27017` (required for the test suite) or an Atlas cluster.
-- Optional: a Gemini API key (analysis/tailoring), a Cloudinary account (uploads), Python 3 +
+- Optional: a Gemini API key (fallback PDF import, analysis and tailoring), a Cloudinary account (uploads), Python 3 +
   `pip install pymupdf` (only for `research/phase1/validate.py`).
 
 ## 1. Clone and enable the privacy hook
@@ -41,7 +41,7 @@ CLOUDINARY_API_SECRET=<your secret>
 
 Generate a secret: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
 
-Without Gemini or Cloudinary the server still starts; the dependent features return 503
+Manual profile creation and editing only need the authenticated API and MongoDB. Without Gemini or Cloudinary the server still starts. Analysis and tailoring need Gemini; imports that need AI parsing can fail with a 422 layout or extraction error when it is unconfigured. Dependent features can otherwise return 503
 (`AI_NOT_CONFIGURED`, `STORAGE_NOT_CONFIGURED`).
 
 ```bash
@@ -98,5 +98,5 @@ Tests use a throwaway database per run and never call Gemini or Cloudinary
 | `JWT_SECRET is not set` warning, sessions lost on restart | set `JWT_SECRET` |
 | Upload returns `STORAGE_NOT_CONFIGURED` | Cloudinary variables missing |
 | Analysis returns `AI_MODEL_UNAVAILABLE` | run `npm run smoke:gemini`, change `GEMINI_MODEL` |
-| Uploaded resume shows "Layout differs from the supported template" | the PDF is not the `classic-v1` layout; analysis and tailoring still work, but tailored PDFs are always rendered in the `classic-v1` layout and will not look like the uploaded design |
+| Uploaded resume shows "Layout differs from the supported template" | the import may still provide a usable structured profile. Review the extracted content. Tailored PDF output uses `classic-v1`. |
 | Transactions errors | not expected: the code does not use multi-document transactions |

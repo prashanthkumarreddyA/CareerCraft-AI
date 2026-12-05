@@ -68,11 +68,15 @@ export async function renderAndValidate(doc) {
   if (extraction) {
     const differing = SECTIONS.filter((s) => {
       if (s === 'certifications' && !(content.certifications?.length) && !(extraction.structuredResumeData.certifications?.length)) return false;
+      if (s === 'sectionOrder') {
+        const visibleSections = content.sectionOrder.filter(({ key }) => content[key]?.length);
+        return !isDeepStrictEqual(extraction.structuredResumeData.sectionOrder, visibleSections);
+      }
       return !isDeepStrictEqual(extraction.structuredResumeData[s], content[s]);
     });
     roundTrip = { identical: differing.length === 0, differingSections: differing };
     if (differing.length) problems.push({ code: 'CONTENT_MISMATCH', message: `Text in the PDF differs from the approved content in: ${differing.join(', ')}.` });
-    template = checkTemplateCompatibility(extraction);
+    template = checkTemplateCompatibility(extraction, { generated: true });
     if (!template.compatible || template.templateId !== TEMPLATE.id) problems.push({ code: 'TEMPLATE_MISMATCH', message: `The PDF does not match the ${TEMPLATE.id} template: ${template.issues.join(' ')}` });
     if (extraction.extractedContent.pageCount !== report.pageCount) problems.push({ code: 'PAGE_COUNT_MISMATCH', message: 'Page count differs between layout and PDF.' });
 

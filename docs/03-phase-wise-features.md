@@ -119,7 +119,7 @@ line-breaking algorithm. Therefore:
 
 ### Limitations
 
-- Only one layout (`classic-v1`) can be regenerated. Other designs are flagged, not cloned.
+- Only one layout (`classic-v1`) can be regenerated. The application can import other text-based designs through the AI fallback. Export uses the measured layout.
 - Carlito glyph shapes are near-identical to Calibri but not pixel-identical.
 - Characters outside the Carlito Latin subsets cannot be printed; such text is rejected
   (`UNSUPPORTED_CHARACTER`).
@@ -159,7 +159,15 @@ Login and register share a limiter of 20 requests per 15 minutes per IP.
 
 ### Master resume
 
-One master resume per user (unique index on `userId`).
+Each user has one editable master profile (unique index on `userId`). Job analysis and tailoring consume `structuredResumeData`. The original attachment and its extraction are retained separately.
+
+[Import service](../backend/services/master-resume.service.js) first tries deterministic [pdf.js extraction](../backend/services/pdf-extraction.service.js) using Phase 1 structure and formatting cues. Successful schema validation with no unknown sections uses the deterministic result. Unsupported layout, unknown sections, or invalid structured data triggers raw pdf.js extraction and [Gemini parsing](../backend/services/resume-parser.service.js) when configured. Template compatibility is computed afterward and describes the input. An incompatible result can still be stored and used for analysis and tailoring.
+
+Raw extraction follows pdf.js item order, splits lines on vertical movement or explicit line endings, normalizes whitespace and records page/font metadata. It does not perform OCR or geometrically reconstruct columns. Selectable-text single-column, multi-column and table PDFs are candidates for import. Accuracy and ordering across layouts require QA. Encrypted, invalid and image-only files fail with typed 422 errors. With no configured AI, the fallback path returns `UNSUPPORTED_LAYOUT` or `EXTRACTION_INVALID`; insufficient or invalid normalized content also returns `EXTRACTION_INVALID`. Fields that lack source support cause `EXTRACTION_UNVERIFIED`, with field paths and guidance to retry or use manual entry. Provider failures use the [AI error codes](06-ai-architecture.md#errors).
+
+**Manual save** uses [PUT master/profile](05-backend-api-reference.md#save-master-profile). A blank-profile save creates `manual`; editing an attached profile sets `pdf_and_manual`. Upload or replacement sets `pdf_upload` and replaces structured content. Attaching a first PDF to an existing manual profile uses the replacement route. Profile-only saves leave original PDF metadata, raw extraction and backups in place.
+
+**Certifications** are stored in the structured profile. Recognized deterministic headings include CERTIFICATIONS, CERTIFICATION, LICENSES & CERTIFICATIONS and COURSES & CERTIFICATIONS. The extractor reads legacy bullets with a dash-separated issuer and trailing parenthesized date. For new exports it also recognizes labeled fields, including the credential ID. Gemini can populate the credential ID when it appears in source text, and the editor accepts it. See the [validation contract](05-backend-api-reference.md#save-master-profile).
 
 - **Upload**: multer keeps the file in memory (max `MAX_UPLOAD_SIZE_MB`, default 5 MB, one file, field
   `resume`). The MIME type is checked and the `%PDF` signature must appear in the first 1024 bytes.
@@ -254,9 +262,9 @@ the formula text and a disclaimer that this is **not** an ATS score.
 
 ### History and staleness
 
-Each analysis is a snapshot (`JobAnalysis`), including the SHA-256 of the master resume file it was
-computed from. When the master resume is replaced, older analyses are returned with `stale: true` and
-cannot be used for new tailored versions (409 `ANALYSIS_STALE`). An analysis cannot be deleted while
+Each analysis stores the effective master hash (`profileHash ?? fileHash`) in the existing `sourceResume.fileHash` field. Tailored versions store it in `sourceResumeHash`. The profile digest is SHA-256 of the validated profile's JSON serialization, so changing profile content or ordering can stale both snapshots while the attached PDF stays byte-identical. Missing profiles or unequal hashes mark snapshots stale. Submit the job description again to create a fresh analysis. Stale analyses cannot start new tailored versions (409 `ANALYSIS_STALE`). Legacy records use the PDF digest until a save or upload writes a profile hash. [Analysis service](../backend/services/job-analysis.service.js) · [Tailoring service](../backend/services/tailored-resume.service.js)
+
+An analysis cannot be deleted while
 tailored versions exist (`JOB_ANALYSIS_HAS_VERSIONS`) or while a job application references it
 (`LINKED_TO_APPLICATION`).
 
@@ -271,7 +279,7 @@ tailored versions exist (`JOB_ANALYSIS_HAS_VERSIONS`) or while a job application
 | Summary | reworded (AI or user) |
 | Technical skills | **re-ordered only** (groups and items); nothing added, removed or renamed |
 | Experience bullets | reworded and re-ordered **within the same role**; the number of bullets stays the same |
-| Everything else (contact details, headline, role titles/companies/dates, projects, education, achievements, section order) | **locked**, verified structurally (`verifyLockedFields`) |
+| Everything else (contact details, headline, role titles/companies/dates, projects, education, certifications, achievements, section order) | **locked**, verified structurally (`verifyLockedFields`) |
 
 ### Creating a version
 
@@ -358,14 +366,18 @@ version made from an older master resume cannot be approved, printed or duplicat
 
 ### PDF generation and validation (`services/tailored-pdf.service.js`)
 
+A manual profile needs no attached PDF. Export renders populated sections, so summary-only and other sparse profiles do not need placeholder education or experience. Approval checks that the name is nonblank and every populated section is included in section order. Output validation still verifies the document, base-profile style and headings, page count and full rendered content. New PDFs set Creator and Producer to CareerCraft AI through the renderer wrapper.
+
 Only approved versions. Before anything is stored:
 
 1. content hash matches; content equals what the recorded decisions produce;
 2. `validateDocument` passes again on the frozen content;
-3. render with the Phase 1 engine; page count ≤ 2;
+3. render with the `classic-v1` output template and enforce the two-page limit;
 4. **read the PDF back** with the Phase 3 extractor: every section must equal the approved content;
 5. template check (`classic-v1`), same fonts/sizes, same left margin and headings as the master
    rendered by the same engine.
+
+Certifications can contribute evidence as `cert.1`, `cert.2`, and so on, using name, issuer and date. They stay locked in tailoring, and supported requirements can contribute to keyword coverage. Missing skills remain gaps and cannot be introduced as resume claims. The [renderer](../backend/services/tailoring/resume-renderer.js) writes certification names, issuers, dates and credential IDs using reversible labels and wrapping. The [PDF validator](../backend/services/tailored-pdf.service.js) compares complete certification objects after re-extraction.
 
 On success the PDF is uploaded to `resumes/customized/<userId>/`, the record moves to `pdf_ready`
 (conditional on status and hash), and on a failed DB write the uploaded file is deleted again.

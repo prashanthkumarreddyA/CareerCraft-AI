@@ -17,11 +17,15 @@
 
 > Windows note: piping test output into `head` can hang the runner; redirect to a file instead.
 
-## Verified result
+## Historical results
 
-Last verified run (22 Nov 2026, this repository state): **210 tests, 210 passed, 0 failed**
+The existing documentation recorded a pre-profile run on 22 Nov 2026 **210 tests, 210 passed, 0 failed**
 (≈ 95 s). The frontend production build (`npm run build`) also succeeded. No coverage tool is
 configured, so no coverage percentage is claimed.
+
+Antigravity subsequently reported a passing frontend production build and **3/3** universal profile tests for the profile change. Those results were reported by the implementation team. This documentation update did not rerun them or the historical suite.
+
+Run the focused checks from `backend/` with `node --test tests/universal-profile.test.js`. These three checks use a fake AI and local PDF fixtures and do not require MongoDB, live Gemini or Cloudinary. The full backend test suite requires MongoDB for API integration cases, while the production browser flow with fallback imports needs Gemini and Cloudinary.
 
 ## Test files
 
@@ -32,6 +36,7 @@ configured, so no coverage percentage is claimed.
 | `database-unavailable.test.js` | 2 | 503 `DATABASE_UNAVAILABLE` while MongoDB is down |
 | `auth.test.js` | 6 | register (no hash returned), duplicate email, validation never echoes the password, generic login failure, `/me` token checks, logout revokes tokens |
 | `extraction.test.js` | 5 | backend extractor equals the Phase 1 extractor; sample resume round trip; image-only → `NO_TEXT`, corrupted → `INVALID_PDF`, non-resume PDF flagged |
+| `universal-profile.test.js` | 4 | grounded fake-AI parsing, evidence and locks, PDF round trips with empty and populated credentials, metadata |
 | `master-resume.test.js` | 16 | upload/replace/delete, magic bytes, size limits, integrity check, backups, rollback, isolation |
 | `gemini-provider.test.js` | 19 | model validation, retries/backoff, fallbacks, timeouts, invalid answers, error mapping (fake SDK client) |
 | `job-matching.test.js` | 19 | taxonomy rules: aliases, parent/child, "Express ≠ NestJS", "EC2 ≠ Lambda", concepts, responsibilities, years, scoring formula |
@@ -78,5 +83,4 @@ Some files generate tests in loops (e.g. one test per JD phrasing), which is why
 
 ## Gaps
 
-No CI pipeline is configured in the repository, no coverage measurement, no frontend component tests,
-and no committed browser tests. See [13-future-roadmap.md](13-future-roadmap.md).
+No CI pipeline is configured in the repository, no coverage measurement, and no frontend component tests. The local browser and API regression scripts now cover profile persistence, hash changes, sparse export, populated credential IDs and synthetic prompt-injection cases. Live layout accuracy and provider behavior still require development credentials. See the [fix report](qa/universal-profile-fix-report.md) and [QA plan](qa/universal-profile-test-plan.md).

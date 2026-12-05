@@ -8,9 +8,10 @@ import { MasterResume } from '../models/MasterResume.js';
 
 let app;
 let storage;
-before(async () => ({ app, storage } = await startTestApp()));
+let ai;
+before(async () => ({ app, storage, ai } = await startTestApp()));
 after(stopTestApp);
-beforeEach(() => storage.reset());
+beforeEach(() => { storage.reset(); ai.reset(); });
 
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
@@ -83,6 +84,13 @@ test('integrity check fails if stored bytes differ from the original', async () 
 test('invalid uploads are rejected before anything is stored', async () => {
   const { token, user } = await registerUser(app);
   const uploadsBefore = storage.uploads.length;
+  // A valid parser response with no resume facts is a 422 input error. A malformed
+  // provider response is tested separately as a 502.
+  ai.respondWith({
+    personalInfo: { fullName: '', location: '', phone: '', email: '', linkedin: '', github: '', other: [] },
+    headline: '', summary: '', technicalSkills: [], experience: [], projects: [], education: [],
+    certifications: [], achievements: [],
+  });
   const cases = [
     [Buffer.from('plain text, not a pdf'), { fileName: 'notes.txt', contentType: 'text/plain' }, 415, 'UNSUPPORTED_FILE_TYPE'],
     [Buffer.from('plain text renamed'), { fileName: 'fake.pdf', contentType: 'application/pdf' }, 415, 'UNSUPPORTED_FILE_TYPE'],
@@ -96,6 +104,9 @@ test('invalid uploads are rejected before anything is stored', async () => {
     assert.equal(res.status, status, `${code}: got ${res.status} ${JSON.stringify(res.body)}`);
     assert.equal(res.body.error.code, code);
   }
+  ai.respondWith({ unexpected: true });
+  const invalidResponse = await uploadPdf(app, token, await unstructuredPdf()).expect(502);
+  assert.equal(invalidResponse.body.error.code, 'AI_INVALID_RESPONSE');
   const missing = await request(app).post('/api/resumes/upload').set(auth(token)).expect(400);
   assert.equal(missing.body.error.code, 'FILE_REQUIRED');
   const wrongField = await request(app).post('/api/resumes/upload').set(auth(token)).attach('file', await samplePdf(), 'r.pdf').expect(400);

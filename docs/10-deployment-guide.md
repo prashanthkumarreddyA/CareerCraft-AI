@@ -67,7 +67,7 @@ Template: `backend/.env.example` (placeholders only).
 5. Check `https://<your-backend>.onrender.com/api/health` →
    `"database": "connected", "ai": "configured"`.
 
-Before deploying a new `GEMINI_MODEL`, run `npm run smoke:gemini` locally with the same key.
+Gemini is used for fallback PDF import, job analysis and tailoring. Manual profile saves use MongoDB. PDF imports and exports also require Cloudinary. Before deploying a new `GEMINI_MODEL`, run `npm run smoke:gemini` locally with the same key.
 `npm run smoke:cloudinary` checks the Cloudinary account (private upload, signed URL, expiry, delete).
 
 > The deployed Render service may have been created manually rather than from the Blueprint; the
@@ -124,3 +124,7 @@ memory (≤ 5 MB) and PDFs are rendered in-process.
 | Users signed out after a deploy | `JWT_SECRET` changed | keep the secret stable |
 | Deep link shows Netlify 404 | redirect rule missing | keep `frontend/netlify.toml` and base directory `frontend` |
 | Dashboard shows "VITE_API_URL is not set" | variable missing at build | set it and rebuild |
+
+## Existing databases
+
+The [current model](../backend/models/MasterResume.js) declares a sparse unique index on `cloudinaryPublicId`. An existing deployment may retain the original non-sparse unique index. Verify the deployed index and migration behavior on a test copy. Legacy records still use their file hash until a save writes a profile hash. Test two manual-only accounts to verify the effective index behavior.

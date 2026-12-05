@@ -27,6 +27,8 @@ erDiagram
         ObjectId userId UK
         string cloudinaryPublicId UK
         string fileHash
+        string profileHash
+        string source
         mixed structuredResumeData
         mixed extractedContent
         array backups
@@ -82,20 +84,24 @@ users cannot be removed through the API.
 | Field | Type | Rules / notes |
 |---|---|---|
 | `userId` | ObjectId → User | required, **unique index** (one master per user) |
-| `originalFileName` | String | required, ≤ 255, sanitised (path and control characters removed) |
-| `cloudinaryPublicId` | String | required, **unique index**; never returned by the API |
+| `originalFileName` | String | optional, ≤ 255, sanitised (path and control characters removed) |
+| `cloudinaryPublicId` | String | optional, **sparse unique index**; never returned by the API |
 | `cloudinaryResourceType` / `cloudinaryDeliveryType` | String enums | `raw` / `authenticated` |
 | `fileFormat` | enum `pdf` | |
 | `fileSize` | Number ≥ 1 | |
-| `fileHash` | String | SHA-256 hex (64 chars); used for integrity checks and staleness |
+| `fileHash` | String | Optional original PDF SHA-256 hex digest for file integrity and legacy snapshot comparison |
 | `pageCount` | Number ≥ 1 | |
 | `extractedContent` | Mixed | lines with style runs and coordinates, fonts, sizes, page info |
 | `structuredResumeData` | Mixed | validated with the zod `structuredResumeSchema` on save |
-| `templateId` | String / null | `classic-v1` when compatible |
+| `source` | enum | `pdf_upload` (default), `manual`, `pdf_and_manual` |
+| `profileHash` | String | optional SHA-256 hex digest of `JSON.stringify(structuredResumeData)` |
+| `templateId` | String / null | input compatibility result or `classic-v1` on manual creation |
 | `templateCompatibility` | `{ compatible: Boolean, issues: [String] }` | issues contain no resume text |
-| `extractorVersion` | String | `phase1-v1` |
+| `extractorVersion` | String | `phase1-v1`, `ai-universal-v1` or `manual-v1` |
 | `uploadedAt` | Date | time of the current file |
 | `backups[]` | sub-documents | previous PDFs: `cloudinaryPublicId`, `originalFileName`, `fileSize`, `fileHash`, `pageCount`, `uploadedAt`, `replacedAt` |
+
+`originalFileName`, `cloudinaryPublicId`, `fileFormat`, `fileSize`, `fileHash`, `pageCount`, `extractedContent` and `uploadedAt` may be absent on manual records. The Cloudinary ID index is sparse and unique. `structuredResumeData` is required and validated against the strict schema, including optional certifications. Legacy records without a profile hash use the file hash. Changing an existing MongoDB index is a deployment verification item.
 
 `minimize: false` keeps empty objects. Deleting the master resume deletes all backup files and the
 current file first, then the record.
@@ -111,18 +117,17 @@ current file first, then the record.
 | `matchAnalysis` | Mixed | `requirements[]` (classification, evidence, relatedSkills, adjustments, decidedBy), `responsibilities[]`, `experience`, `score`, `warnings[]` |
 | `matchPercentage` | Number 0–100 | denormalised for lists |
 | `analysisVersion` | String | `phase4-v1` |
-| `sourceResume` | `{ masterResumeId, fileHash, extractorVersion }` | which master resume file was analysed |
+| `sourceResume` | `{ masterResumeId, fileHash, extractorVersion }` | master profile snapshot provenance (the field named `fileHash` stores the effective hash) |
 | `ai` | `{ provider, model, latencyMs, attempts }` | |
 
-Index: `{ userId: 1, createdAt: -1 }`. Analyses are snapshots: replacing the master resume does not
-rewrite them; the API derives `stale` by comparing `sourceResume.fileHash` with the current master.
+Index: `{ userId: 1, createdAt: -1 }`. Analyses are snapshots: profile updates preserve them. The API derives `stale` when the current profile is missing or `sourceResume.fileHash` differs from the current `profileHash ?? fileHash`.
 
 ## TailoredResume (`models/TailoredResume.js`)
 
 | Field | Type | Notes |
 |---|---|---|
 | `userId`, `jobAnalysisId`, `masterResumeId` | ObjectId | required |
-| `sourceResumeHash` | String (SHA-256) | master file the version was built from |
+| `sourceResumeHash` | String (SHA-256) | effective master profile hash captured when the version was built |
 | `versionNumber` | Number ≥ 1 | per analysis |
 | `status` | enum `draft`, `approved`, `pdf_ready` | |
 | `revision` | Number | optimistic concurrency |

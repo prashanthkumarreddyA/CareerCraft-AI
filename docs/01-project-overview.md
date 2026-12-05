@@ -2,16 +2,14 @@
 
 ## What CareerCraft AI is
 
-CareerCraft AI is a full-stack web application that helps a job seeker **tailor one master resume
-to a specific job description without inventing anything**, keep the result in the original resume
-layout, and **track the job applications** that follow.
+CareerCraft AI helps job seekers build a master profile, tailor resumes against its evidence, export a classic-v1 PDF, and track job applications.
 
 - Live frontend: <https://careercraft-ai-dash.netlify.app>
 - Live API: <https://careercraft-ai-pmk4.onrender.com/api/health>
 - Source: <https://github.com/prashanthkumarreddyA/CareerCraft-AI>
 
-> Inside the code the service is still called `ai-resume-builder-api` (see `backend/package.json`
-> and the health endpoint). "CareerCraft AI" is the product name used for the deployment.
+> Inside the code the service is still called `ai-resume-builder-api` (see the [health controller](../backend/controllers/health.controller.js)
+> and deployment configuration). "CareerCraft AI" is the product name used for the deployment.
 
 ## The problem it solves
 
@@ -24,7 +22,7 @@ Applying to many jobs usually means rewriting the same resume again and again. T
 
 CareerCraft AI treats the **master resume as the single source of truth**:
 
-- It measures the original PDF layout once (Phase 1) and regenerates PDFs in exactly that layout.
+- It uses the measured Phase 1 layout for classic-v1 exports. An uploaded PDF can have a different layout.
 - It analyses a job description against the resume's actual evidence (Phase 4).
 - It lets the AI propose wording only, then checks every proposal against the resume with
   deterministic JavaScript rules before the user can accept it (Phase 5).
@@ -37,28 +35,27 @@ CareerCraft AI treats the **master resume as the single source of truth**:
 - Primarily software developers. The skill taxonomy (`backend/services/job-analysis/skill-taxonomy.js`,
   181 entries) and the PDF template are tuned for a one-column technical resume.
 - The PDF template reproduces **one specific layout** (`classic-v1`, US Letter, Calibri/Carlito).
-  Resumes with other layouts can be uploaded and analysed, but are flagged as not template-compatible.
+  Other selectable-text layouts can be imported through Gemini fallback, subject to extraction quality.
 
 ## Main features (implemented)
 
 | Area | What the user can do | Phase |
 |---|---|---|
 | Accounts | register, sign in, sign out (revokes all sessions), stay signed in for 7 days by default | 3 |
-| Master resume | upload a PDF (≤ 5 MB), see extracted content and a PDF preview, replace it (old file kept as a private backup), download, delete | 3 (+ backups later) |
+| Master profile | Create manually or import a PDF, review and edit structured sections including certifications, manage attached PDFs and backups | 3 (extended by the profile update) |
 | Job analysis | paste a job description; get must-have / preferred / optional keywords, each classified against resume evidence, and a transparent weighted match score; keep a history | 4 |
 | Tailoring | create tailored versions: AI-reworded summary and bullets plus rule-based reordering of skills and bullets; review each change side by side; accept, reject or edit; approve; generate a validated PDF | 5 |
 | Application tracker | track applications with a status pipeline, Kanban board, interviews, follow-ups, dashboard analytics, search/filters and CSV export; link each application to its analysis and tailored resume | 6 |
 
-Not implemented: emails/notifications, DOCX export, a resume editor for the master resume, interview
+Not implemented: emails/notifications, DOCX export, interview
 preparation (Phase 7). See [13-future-roadmap.md](13-future-roadmap.md).
 
 ## End-to-end user journey
 
 ```mermaid
 flowchart LR
-    A["Register / sign in"] --> B["Upload master resume PDF"]
-    B --> C["Review extracted content + preview"]
-    C --> D["Paste a job description"]
+    A["Register / sign in"] --> B["Import a PDF or build a profile manually"] --> P["Review and save the master profile"]
+    P --> D["Paste a job description"]
     D --> E["Analysis: keywords, evidence, match %"]
     E --> F["Create tailored version"]
     F --> G["Review AI + rule proposals"]
@@ -71,9 +68,8 @@ flowchart LR
 ```
 
 1. **Sign up** at `/register`. A JWT is stored in the browser.
-2. **Upload the master resume** at `/master-resume`. The backend extracts structured data (name,
-   summary, skills, roles, bullets, projects, education, achievements), checks it against the template
-   and stores the original PDF privately in Cloudinary.
+2. **Create the master profile** at `/master-resume` by importing a PDF or entering details manually. Review the imported information and save edits before analysis. An attached PDF stays available for private preview and download.
+
 3. **Analyse a job** at `/job-analysis`. Gemini extracts requirements; backend rules decide whether
    each one is a direct match, experience-supported, related or missing, and compute the score.
 4. **Tailor** from the analysis page ("Create tailored version"). Gemini proposes rewrites of the

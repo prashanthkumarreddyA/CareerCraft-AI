@@ -15,7 +15,7 @@ const TEMPLATE = {
  * @returns {{ templateId: string|null, compatible: boolean, issues: string[] }}
  * Issues are descriptive and contain no resume content.
  */
-export function checkTemplateCompatibility({ structuredResumeData, extractedContent, unknownSections = [] }) {
+export function checkTemplateCompatibility({ structuredResumeData, extractedContent, unknownSections = [] }, { generated = false } = {}) {
   const issues = [];
   const { pageSize, fonts, fontSizes } = extractedContent;
 
@@ -27,11 +27,11 @@ export function checkTemplateCompatibility({ structuredResumeData, extractedCont
   if (foreign.length) issues.push(`Uses fonts outside the template (${foreign.join(', ')}).`);
 
   const missingSizes = TEMPLATE.fontSizes.filter((s) => !fontSizes.includes(s));
-  if (missingSizes.length) issues.push(`Font sizes differ from the template (missing ${missingSizes.join(', ')} pt).`);
+  if (!generated && missingSizes.length) issues.push(`Font sizes differ from the template (missing ${missingSizes.join(', ')} pt).`);
 
   const present = new Set(structuredResumeData.sectionOrder.map((s) => s.key));
   const missingSections = TEMPLATE.requiredSections.filter((s) => !present.has(s));
-  if (missingSections.length) issues.push(`Sections not found: ${missingSections.join(', ')}.`);
+  if (!generated && missingSections.length) issues.push(`Sections not found: ${missingSections.join(', ')}.`);
   if (unknownSections.length) issues.push(`Unrecognised section headings: ${unknownSections.map((s) => s.heading).join(', ')}.`);
 
   const compatible = issues.length === 0;

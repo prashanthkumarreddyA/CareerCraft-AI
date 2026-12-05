@@ -1,7 +1,6 @@
 # CareerCraft AI
 
-Tailor one master resume to any job description **without inventing anything**, keep the original
-resume layout, and track every application that follows.
+Build an editable master profile, compare it with job descriptions, tailor resumes against your saved evidence, export a standardized PDF, and track applications. Manual tailoring takes time, and generic AI rewrites can introduce unsupported skills or claims.
 
 - **Live app:** <https://careercraft-ai-dash.netlify.app>
 - **API health:** <https://careercraft-ai-pmk4.onrender.com/api/health>
@@ -10,12 +9,11 @@ resume layout, and track every application that follows.
 ## Main features
 
 - **Accounts** – register, sign in, sign out (revokes all sessions); JWT sessions.
-- **Master resume** – upload a PDF; structured extraction (pdf.js); template compatibility check;
-  private storage in Cloudinary; preview, signed download, replace (previous version kept as a private
-  backup), delete.
+- **Master profile** – build a profile manually or import a text-based PDF using pdf.js with Gemini fallback. Review and edit your information, including certifications. Attached PDFs support private preview, download and replacement with backups.
+
 - **Job description analysis** – one Gemini call extracts requirements; deterministic rules classify
   each one against resume evidence (direct match, experience-supported, related, missing) and compute
-  a transparent weighted match score; history with staleness detection.
+  a transparent weighted match score; history with staleness detection when the profile changes.
 - **Evidence-checked tailoring** – AI rewording of the summary and bullets plus rule-based reordering;
   a claim checker blocks unsupported technologies, numbers, seniority, ownership and identity
   changes; meaning changes need explicit review; every decision is audited; approval freezes the
@@ -42,13 +40,16 @@ resume layout, and track every application that follows.
 flowchart LR
     B["React SPA (Netlify)"] -- "HTTPS + Bearer JWT" --> A["Express API (Render)"]
     A --> R["Rules: matcher, scoring, claim checker"]
-    A --> P["PDF extractor + Phase 1 layout engine"]
+    A --> P["PDF import and classic-v1 output"]
+    A --> U["Editable profile and profile hash"]
+    U --> M
+    P --> G
     A --> M[("MongoDB Atlas")]
     A --> C[("Cloudinary, private")]
     A --> G["Gemini API"]
 ```
 
-The AI proposes; JavaScript rules decide. Details in [docs/02-system-architecture.md](docs/02-system-architecture.md).
+Gemini can extract profile data and propose tailoring changes. JavaScript verifies source phrases on fallback import, matches profile evidence to job requirements, and validates tailoring and PDF export. Details in [docs/02-system-architecture.md](docs/02-system-architecture.md).
 
 ## Screenshots
 
@@ -72,7 +73,9 @@ data only – never a real resume._
 | [10 Deployment guide](docs/10-deployment-guide.md) | Netlify, Render, Atlas, Cloudinary, Gemini |
 | [11 Local development setup](docs/11-local-development-setup.md) | run it locally |
 | [12 Technical interview guide](docs/12-technical-interview-guide.md) | presenting the project, Q&A |
-| [13 Future roadmap](docs/13-future-roadmap.md) | not yet implemented |
+| [13 Future roadmap](docs/13-future-roadmap.md) | planned work |
+| [Changelog](docs/CHANGELOG.md) | profile update and known limitations |
+| [Universal profile QA plan](docs/qa/universal-profile-test-plan.md) | pending independent QA |
 
 ## Local setup (quick start)
 
@@ -97,6 +100,14 @@ npm run dev                                  # http://localhost:5180
 Tests: `cd backend && npm test` (needs local MongoDB; no external services are called).
 Full guide: [docs/11-local-development-setup.md](docs/11-local-development-setup.md).
 
+## Configuration and deployment
+
+Set `MONGODB_URI`, `JWT_SECRET` and `CLIENT_URL` on the backend. Configure `GEMINI_API_KEY` and `GEMINI_MODEL` for AI import, analysis and tailoring, and the `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` variables for PDF storage. Set the frontend's public `VITE_API_URL` to the API base including `/api`. The repository uses a Netlify frontend and Render API backed by MongoDB Atlas. See the [deployment guide](docs/10-deployment-guide.md) for requirements and commands.
+
+## Limitations and roadmap
+
+PDF import needs selectable text. Reading order in columns and tables can affect extraction, so review the imported data before use. Generated PDFs use `classic-v1`, with a two-page limit and read-back validation. See the [stabilization report](docs/qa/universal-profile-fix-report.md) for verified fixes and remaining checks and the [roadmap](docs/13-future-roadmap.md) for interview preparation and additional templates.
+
 ## Privacy
 
 Resumes, `.env` files and research outputs are git-ignored and blocked by `.githooks/pre-commit`.
@@ -106,4 +117,4 @@ Secrets live only in backend environment variables; `VITE_*` variables are publi
 ## Fonts
 
 PDFs use **Carlito** (SIL Open Font License, `backend/assets/fonts/OFL.txt`), metric-compatible with
-Calibri so line breaks match the original layout.
+Calibri for the measured `classic-v1` layout.

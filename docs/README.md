@@ -1,8 +1,6 @@
 # CareerCraft AI documentation
 
-This folder documents the application **as implemented in this repository** (Phases 1–6). Every
-statement was checked against the source code. Where something was planned but not built, the
-documents say so explicitly.
+This folder documents the application **as implemented in this repository** (Phases 1–6). See the changelog for the profile update and the QA plan for pending verification.
 
 | # | Document | Read it when you want to… |
 |---|---|---|
@@ -20,9 +18,12 @@ documents say so explicitly.
 | 12 | [Technical interview guide](12-technical-interview-guide.md) | present the project and answer technical questions |
 | 13 | [Future roadmap](13-future-roadmap.md) | see what is **not** built yet (Phase 7 and other ideas) |
 
+| | [Changelog](CHANGELOG.md) | changes and limitations in the profile update |
+| | [Universal profile QA plan](qa/universal-profile-test-plan.md) | pending independent and regression checks |
+
 ## Conventions used in these documents
 
-- **Implemented** means the code exists in this repository and is covered by tests unless stated otherwise.
+- **Implemented** means the code exists in this repository. See the testing strategy for coverage and reported runs.
 - **Partial** means some of the behaviour exists; the gap is described next to it.
 - **Planned / not implemented** means it appears only in plans or reports (for example
   `research/phase1/PHASE1-REPORT.md`), not in the running code.
